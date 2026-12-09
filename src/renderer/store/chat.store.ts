@@ -9,6 +9,7 @@ interface ChatState {
   sending: boolean
   subscribed: boolean
   subscribe: () => void
+  loadHistory: () => Promise<void>
   send: (text: string) => Promise<void>
   cancel: () => void
   appendNotice: (text: string) => void
@@ -39,6 +40,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
     })
     set({ subscribed: true })
+  },
+  loadHistory: async () => {
+    const records = await window.chatApi.history(SESSION_ID)
+    set({ messages: records as ChatMessage[] })
   },
   send: async (text) => {
     const userMsg: ChatMessage = {

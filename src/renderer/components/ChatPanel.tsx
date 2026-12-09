@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useChatStore } from '../store/chat.store'
 
 export default function ChatPanel() {
-  const { messages, sending, subscribe, send, cancel } = useChatStore()
+  const { messages, sending, subscribe, loadHistory, send, cancel } = useChatStore()
   const [text, setText] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     subscribe()
-  }, [subscribe])
+    void loadHistory()
+  }, [subscribe, loadHistory])
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })

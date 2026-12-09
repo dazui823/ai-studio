@@ -5,7 +5,7 @@ import { useConfigStore } from '../store/config.store'
 
 export default function FloatAssistant() {
   const [open, setOpen] = useState(false)
-  const { messages, sending, subscribe, send, cancel, appendNotice } = useChatStore()
+  const { messages, sending, subscribe, loadHistory, send, cancel, appendNotice } = useChatStore()
   const { setView } = useUiStore()
   const { config, load, saveBallPos } = useConfigStore()
   const [input, setInput] = useState('')
@@ -16,7 +16,8 @@ export default function FloatAssistant() {
   useEffect(() => {
     void load()
     subscribe()
-  }, [load, subscribe])
+    void loadHistory()
+  }, [load, subscribe, loadHistory])
 
   useEffect(() => {
     if (config?.floatBall.x != null && config?.floatBall.y != null) {

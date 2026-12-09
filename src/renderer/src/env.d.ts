@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import type { ProjectRecord } from '../../main/services/db.service'
-import type { ChatEvent } from '../../main/services/chat.service'
+import type { ChatEvent, ChatRecord } from '../../main/services/chat.service'
 import type { PlanRecord } from '../../main/services/plan.service'
 import type { AppConfig } from '../../main/services/config.service'
 import type { ImageRecord } from '../../main/services/image.service'
@@ -16,6 +16,7 @@ declare global {
     chatApi: {
       start: (sessionId: string, text: string) => Promise<unknown>
       cancel: (sessionId: string) => Promise<unknown>
+      history: (sessionId: string) => Promise<ChatRecord[]>
       onEvent: (cb: (payload: ChatEvent) => void) => () => void
     }
     planApi: {
