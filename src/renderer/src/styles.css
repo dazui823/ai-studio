@@ -399,3 +399,31 @@ body {
   border-radius: 12px;
   margin: 24px;
 }
+
+.home-stats {
+  display: flex;
+  gap: 16px;
+}
+
+.stat-card {
+  flex: 1;
+  background: #ffffff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: #165dff;
+}
+
+.home-quick {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}

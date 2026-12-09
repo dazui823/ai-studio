@@ -8,7 +8,7 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  view: '项目',
+  view: '工作台',
   setView: (view) => set({ view })
 }))
 
