@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { readConfig } from './config.service'
 
 export interface ChatMessage {
   id: string
@@ -13,56 +14,193 @@ export interface ChatEvent {
   message: ChatMessage
 }
 
-const sessions = new Map<string, { cancelled: boolean }>()
+interface HistoryItem {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+interface Session {
+  history: HistoryItem[]
+  controller: AbortController | null
+  manualCancel: boolean
+}
+
+const sessions = new Map<string, Session>()
+
+/** 对话整体超时：120 秒。 */
+const CHAT_TIMEOUT = 120_000
+/** 多轮上下文只带最近 N 条，避免上下文超长。 */
+const MAX_CONTEXT_MESSAGES = 20
 
 let msgCounter = 0
 const nextMsgId = () => `msg-${Date.now()}-${msgCounter++}`
 
-function ensureSession(sessionId: string) {
-  if (!sessions.has(sessionId)) sessions.set(sessionId, { cancelled: false })
+function ensureSession(sessionId: string): Session {
+  if (!sessions.has(sessionId)) {
+    sessions.set(sessionId, { history: [], controller: null, manualCancel: false })
+  }
   return sessions.get(sessionId)!
 }
 
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))
+function emit(event: IpcMainInvokeEvent, sessionId: string, message: ChatMessage): void {
+  event.sender.send('chat:event', { sessionId, message })
+}
 
 async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: string) {
   const session = ensureSession(sessionId)
-  session.cancelled = false
+  session.controller?.abort()
+  const controller = new AbortController()
+  session.controller = controller
+  session.manualCancel = false
 
-  // P4 通道骨架：先回模拟回声；真实上游模型在模型设置 / P5-A 接入，通道不变。
+  const cfg = await readConfig()
+  session.history.push({ role: 'user', content: text })
+  const context = session.history.slice(-MAX_CONTEXT_MESSAGES)
+
+  // 无 key：本地回声兜底，不连上游。
+  if (!cfg.apiKey.trim()) {
+    const replyId = nextMsgId()
+    const acc = `收到：${text}（未配置密钥，本地回声；保存密钥后走真实模型）`
+    session.history.push({ role: 'assistant', content: acc })
+    emit(event, sessionId, {
+      id: replyId,
+      role: 'assistant',
+      content: acc,
+      createdAt: Date.now(),
+      status: 'done'
+    })
+    return { status: 'done' }
+  }
+
   const replyId = nextMsgId()
-  const chunks = [`收到：${text}`, '（对话通道已打通，真实模型后续接入）']
   let acc = ''
+  let timeoutFired = false
+  const timer = setTimeout(() => {
+    timeoutFired = true
+    controller.abort()
+  }, CHAT_TIMEOUT)
 
-  for (const chunk of chunks) {
-    if (session.cancelled) {
-      const cancelled: ChatEvent = {
-        sessionId,
-        message: { id: replyId, role: 'assistant', content: acc, createdAt: Date.now(), status: 'cancelled' }
+  try {
+    const res = await fetch(`${cfg.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cfg.apiKey}`
+      },
+      body: JSON.stringify({ model: cfg.chatModel, messages: context, stream: true }),
+      signal: controller.signal
+    })
+
+    if (res.status === 401) {
+      throw new Error('AUTH:对话密钥无效（HTTP 401）：Invalid token')
+    }
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`
+      try {
+        const body = await res.json()
+        msg = body.message ?? body.error?.message ?? msg
+      } catch {
+        // 忽略解析失败，保留默认 HTTP 文案
       }
-      event.sender.send('chat:event', cancelled)
+      throw new Error(`UPSTREAM:${msg}`)
+    }
+
+    const reader = res.body?.getReader()
+    if (!reader) throw new Error('NETWORK:响应流为空')
+    const decoder = new TextDecoder()
+    let buffer = ''
+
+    while (true) {
+      if (controller.signal.aborted) throw new Error('ABORTED')
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        const trimmed = line.trim()
+        if (!trimmed.startsWith('data:')) continue
+        const payload = trimmed.slice(5).trim()
+        if (payload === '[DONE]') continue
+        let json: { choices?: Array<{ delta?: { content?: string } }> }
+        try {
+          json = JSON.parse(payload)
+        } catch {
+          continue
+        }
+        const delta = json.choices?.[0]?.delta?.content ?? ''
+        if (delta) {
+          acc += delta
+          emit(event, sessionId, {
+            id: replyId,
+            role: 'assistant',
+            content: acc,
+            createdAt: Date.now(),
+            status: 'streaming'
+          })
+        }
+      }
+    }
+
+    clearTimeout(timer)
+    if (!acc.trim()) acc = '（模型未返回内容）'
+    session.history.push({ role: 'assistant', content: acc })
+    emit(event, sessionId, {
+      id: replyId,
+      role: 'assistant',
+      content: acc,
+      createdAt: Date.now(),
+      status: 'done'
+    })
+    return { status: 'done' }
+  } catch (e) {
+    clearTimeout(timer)
+
+    if (session.manualCancel) {
+      emit(event, sessionId, {
+        id: replyId,
+        role: 'assistant',
+        content: acc || '已取消',
+        createdAt: Date.now(),
+        status: 'cancelled'
+      })
       return { status: 'cancelled' }
     }
-    acc += chunk
-    const streaming: ChatEvent = {
-      sessionId,
-      message: { id: replyId, role: 'assistant', content: acc, createdAt: Date.now(), status: 'streaming' }
+    if (timeoutFired) {
+      emit(event, sessionId, {
+        id: replyId,
+        role: 'assistant',
+        content: '对话超时（120 秒）',
+        createdAt: Date.now(),
+        status: 'error'
+      })
+      return { status: 'timeout' }
     }
-    event.sender.send('chat:event', streaming)
-    await delay(300)
-  }
 
-  const done: ChatEvent = {
-    sessionId,
-    message: { id: replyId, role: 'assistant', content: acc, createdAt: Date.now(), status: 'done' }
+    const err = e as Error
+    let content = 'fetch failed'
+    if (err.message.startsWith('AUTH:')) {
+      content = err.message.slice(5)
+    } else if (err.message.startsWith('UPSTREAM:')) {
+      content = err.message.slice(9)
+    } else if (err.message.startsWith('NETWORK:')) {
+      content = err.message.slice(9)
+    }
+    emit(event, sessionId, {
+      id: replyId,
+      role: 'assistant',
+      content,
+      createdAt: Date.now(),
+      status: 'error'
+    })
+    return { status: 'error' }
   }
-  event.sender.send('chat:event', done)
-  return { status: 'done' }
 }
 
 function handleCancel(_e: IpcMainInvokeEvent, sessionId: string) {
   const session = ensureSession(sessionId)
-  session.cancelled = true
+  session.manualCancel = true
+  session.controller?.abort()
   return { status: 'cancelled' }
 }
 

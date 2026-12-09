@@ -13,6 +13,7 @@ export interface AppConfig {
   apiKey: string
   baseUrl: string
   model: string
+  chatModel: string
   floatBall: FloatBallPos
 }
 
@@ -20,6 +21,7 @@ const DEFAULT_CONFIG: AppConfig = {
   apiKey: '',
   baseUrl: 'https://api.zhiaixiaoqi.com',
   model: 'seedream_5.0pro',
+  chatModel: 'deepseek-ai/DeepSeek-V4.1-Flash',
   floatBall: { x: null, y: null }
 }
 
