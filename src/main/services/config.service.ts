@@ -3,16 +3,23 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 
+export interface FloatBallPos {
+  x: number | null
+  y: number | null
+}
+
 export interface AppConfig {
   apiKey: string
   baseUrl: string
   model: string
+  floatBall: FloatBallPos
 }
 
 const DEFAULT_CONFIG: AppConfig = {
   apiKey: '',
   baseUrl: 'https://api.zhiaixiaoqi.com',
-  model: 'seedream_5.0pro'
+  model: 'seedream_5.0pro',
+  floatBall: { x: null, y: null }
 }
 
 function resolveDbDir(): string {

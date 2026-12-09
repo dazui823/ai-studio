@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import ProjectPage from '../components/ProjectPage'
 import ChatPanel from '../components/ChatPanel'
 import SettingsPanel from '../components/SettingsPanel'
+import FloatAssistant from '../components/FloatAssistant'
 import { useProjectStore } from '../store/project.store'
+import { useUiStore, type ViewKey } from '../store/ui.store'
 
-const NAV = ['工作台', '项目', '素材库', '对话', '模型设置']
+const NAV: ViewKey[] = ['工作台', '项目', '素材库', '对话', '模型设置']
 
 export default function App() {
-  const [view, setView] = useState('项目')
+  const view = useUiStore((s) => s.view)
+  const setView = useUiStore((s) => s.setView)
   const init = useProjectStore((s) => s.init)
 
   useEffect(() => {
@@ -41,6 +44,7 @@ export default function App() {
           <div className="placeholder">「{view}」模块在后续阶段接入。</div>
         )}
       </main>
+      <FloatAssistant />
     </div>
   )
 }

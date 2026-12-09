@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { ChatMessage } from '../../main/services/chat.service'
 
 const SESSION_ID = 'default-session'
+const MAX_MESSAGES = 20
 
 interface ChatState {
   messages: ChatMessage[]
@@ -10,7 +11,10 @@ interface ChatState {
   subscribe: () => void
   send: (text: string) => Promise<void>
   cancel: () => void
+  appendNotice: (text: string) => void
 }
+
+let noticeCounter = 0
 
 export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
@@ -50,5 +54,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
   cancel: () => {
     void window.chatApi.cancel(SESSION_ID)
     set({ sending: false })
+  },
+  appendNotice: (text) => {
+    const notice: ChatMessage = {
+      id: `notice-${Date.now()}-${noticeCounter++}`,
+      role: 'assistant',
+      content: text,
+      createdAt: Date.now(),
+      status: 'done'
+    }
+    set((s) => ({ messages: [...s.messages, notice] }))
   }
 }))
+
+export { MAX_MESSAGES }

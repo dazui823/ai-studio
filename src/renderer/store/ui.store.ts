@@ -1,0 +1,29 @@
+import { create } from 'zustand'
+
+export type ViewKey = '工作台' | '项目' | '素材库' | '对话' | '模型设置'
+
+interface UiState {
+  view: ViewKey
+  setView: (view: ViewKey) => void
+}
+
+export const useUiStore = create<UiState>((set) => ({
+  view: '项目',
+  setView: (view) => set({ view })
+}))
+
+const COMMAND_RULES: { match: RegExp; view: ViewKey; label: string }[] = [
+  { match: /打开项目|去项目|项目页/, view: '项目', label: '项目' },
+  { match: /看素材|素材库|素材/, view: '素材库', label: '素材库' },
+  { match: /生成方案|策划方案|方案/, view: '项目', label: '项目' },
+  { match: /模型设置|设置|密钥/, view: '模型设置', label: '模型设置' }
+]
+
+/** 识别跳转指令；未命中返回 null，按普通对话处理。 */
+export function matchCommand(text: string): { view: ViewKey; label: string } | null {
+  const t = text.trim()
+  for (const rule of COMMAND_RULES) {
+    if (rule.match.test(t)) return { view: rule.view, label: rule.label }
+  }
+  return null
+}

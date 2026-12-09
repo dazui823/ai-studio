@@ -1,10 +1,11 @@
 import { create } from 'zustand'
-import type { AppConfig } from '../../main/services/config.service'
+import type { AppConfig, FloatBallPos } from '../../main/services/config.service'
 
 interface ConfigState {
   config: AppConfig | null
   load: () => Promise<void>
   setKey: (apiKey: string) => Promise<void>
+  saveBallPos: (pos: FloatBallPos) => Promise<void>
 }
 
 export const useConfigStore = create<ConfigState>((set) => ({
@@ -15,6 +16,10 @@ export const useConfigStore = create<ConfigState>((set) => ({
   },
   setKey: async (apiKey) => {
     const config = await window.configApi.set({ apiKey })
+    set({ config })
+  },
+  saveBallPos: async (pos) => {
+    const config = await window.configApi.set({ floatBall: pos })
     set({ config })
   }
 }))
