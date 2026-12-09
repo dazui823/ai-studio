@@ -1,9 +1,13 @@
 import { ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
+import { existsSync } from 'node:fs'
 import { resolveLogDir } from './paths'
 
 type Level = 'info' | 'warn' | 'error'
+
+/** 日志保留天数：超过则在启动时清理。 */
+const LOG_RETENTION_DAYS = 30
 
 function pad(n: number): string {
   return String(n).padStart(2, '0')
@@ -45,8 +49,27 @@ export function reportError(scope: string, err: unknown): Promise<void> {
   return write('error', scope, message, stack)
 }
 
+/** 清理超过保留天数的旧日志文件，按文件名里的日期判断。 */
+async function cleanOldLogs(): Promise<void> {
+  try {
+    const dir = resolveLogDir()
+    if (!existsSync(dir)) return
+    const files = await fs.readdir(dir)
+    const cutoff = Date.now() - LOG_RETENTION_DAYS * 86_400_000
+    for (const f of files) {
+      const m = /^app-(\d{4})(\d{2})(\d{2})\.log$/.exec(f)
+      if (!m) continue
+      const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime()
+      if (day < cutoff) await fs.rm(join(dir, f), { force: true })
+    }
+  } catch {
+    // 清理失败不阻断启动
+  }
+}
+
 /** 挂载主进程未捕获异常与未处理 Promise 拒绝，落盘留痕。 */
 export function attachProcessHandlers(): void {
+  void cleanOldLogs()
   process.on('uncaughtException', (err) => {
     void reportError('uncaughtException', err)
   })
