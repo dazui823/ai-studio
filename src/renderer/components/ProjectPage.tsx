@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useProjectStore } from '../store/project.store'
 import { NewProjectInputSchema } from '../shared/types/project'
+import PlanPanel from './PlanPanel'
 
 export default function ProjectPage() {
   const { projects, activeId, select, create, removeByIds } = useProjectStore()
@@ -81,14 +82,17 @@ export default function ProjectPage() {
       </div>
 
       {active && (
-        <div className="panel">
-          <h2>当前选中</h2>
-          <div className="project-name">{active.name}</div>
-          <div className="project-desc">{active.description || '（无描述）'}</div>
-          <button className="btn btn-danger" onClick={handleRemoveActive}>
-            删除选中项目（先备份再按 id 删）
-          </button>
-        </div>
+        <>
+          <div className="panel">
+            <h2>当前选中</h2>
+            <div className="project-name">{active.name}</div>
+            <div className="project-desc">{active.description || '（无描述）'}</div>
+            <button className="btn btn-danger" onClick={handleRemoveActive}>
+              删除选中项目（先备份再按 id 删）
+            </button>
+          </div>
+          <PlanPanel projectId={active.id} />
+        </>
       )}
     </div>
   )

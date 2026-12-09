@@ -228,3 +228,43 @@ body {
 .chat-input-bar .input {
   flex: 1;
 }
+
+.plan-card {
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fafbfc;
+}
+
+.plan-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.plan-row {
+  color: #4e5969;
+  font-size: 13px;
+}
+
+.plan-structure {
+  padding-left: 18px;
+  color: #4e5969;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.btn-ghost {
+  align-self: flex-start;
+  background: #ffffff;
+  color: #165dff;
+  border: 1px solid #165dff;
+}
+
+.btn-ghost:hover {
+  background: #e8f3ff;
+}
