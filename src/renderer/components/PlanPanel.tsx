@@ -7,7 +7,7 @@ function planToText(plan: PlanRecord): string {
   return [
     `【方案】${plan.title}`,
     `目标人群：${plan.audience}`,
-    `开头钩子：${plan.hook}`,
+    `${plan.hook}`,
     '三段结构：',
     ...plan.structure.map((s, i) => `${i + 1}. ${s}`),
     `引用素材：${plan.references.join('；') || '无'}`,
@@ -53,7 +53,7 @@ export default function PlanPanel({ projectId }: { projectId: string }) {
         <div key={plan.id} className="plan-card">
           <div className="plan-title">{plan.title}</div>
           <div className="plan-row">目标人群：{plan.audience}</div>
-          <div className="plan-row">开头钩子：{plan.hook}</div>
+          <div className="plan-row">{plan.hook}</div>
           <div className="plan-row">结构：</div>
           <ul className="plan-structure">
             {plan.structure.map((s, i) => (

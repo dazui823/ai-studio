@@ -96,7 +96,7 @@ export default function MaterialLibrary() {
                 <div key={p.id} className="plan-card">
                   <div className="plan-title">{p.title}</div>
                   <div className="plan-row">目标人群：{p.audience}</div>
-                  <div className="plan-row">开头钩子：{p.hook}</div>
+                  <div className="plan-row">{p.hook}</div>
                   <ul className="plan-structure">
                     {p.structure.map((s, i) => (
                       <li key={i}>{s}</li>
