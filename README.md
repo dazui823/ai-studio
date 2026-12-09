@@ -1,6 +1,6 @@
 # ai-studio · 本地 AI 创作智能体
 
-技术栈：Electron + React 18 + Vite（electron-vite）+ TypeScript
+技术栈：Electron + React 19 + Vite（electron-vite）+ TypeScript
 
 ## 启动方式
 
@@ -26,7 +26,7 @@ P0 起窗口 → P1 状态/项目页 → P2 数据安全 → P4 对话通道 →
 - P5-A 已完成：策划方案生成（素材解析、10k 截断、结构化输出、落盘与复制、失败分支）；配图属 P5-B，本轮不做
 - P5-B 已完成：封面图生成（轮询 180s、落盘 images、失败分支、取消、重试 1 次）。**真接口出图未验证：缺 XQ_API_KEY，验证时用本地假服务器模拟**
 - P8 已完成：全局悬浮 AI 助手（可拖动记忆位置、380×520 面板、复用 P4 通道、指令跳转、最近 20 条、取消）。401/超时待真实上游接入后验证
-- P9：待做
+- P9 已完成：electron-builder 打 Windows 便携版（portable），不做 NSIS 安装包；业务数据目录写死 `%APPDATA%\ai-studio`；版本 1.0.0；图标 `build/icon.ico`（含 256×256）已在 `build.win.icon` 引用
 
 ### 基线记录
 

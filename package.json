@@ -8,7 +8,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
-    "start": "electron-vite preview"
+    "start": "electron-vite preview",
+    "pack": "npm run typecheck && npm run build && electron-builder --win portable"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -22,8 +23,34 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
+  },
+  "build": {
+    "appId": "com.aistudio.app",
+    "productName": "AI创作智能体",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "AI创作智能体-1.0.0-portable.exe"
+    }
   }
 }

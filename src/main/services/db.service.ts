@@ -1,7 +1,8 @@
-import { app, ipcMain } from 'electron'
+import { ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
+import { resolveDbDir } from './paths'
 
 export interface ProjectRecord {
   id: string
@@ -19,11 +20,6 @@ export interface ProjectRecord {
  * 3. 测试数据统一用 TEST- 前缀的固定 id。
  */
 export const TEST_PROJECT_IDS: string[] = ['TEST-DEMO-001']
-
-function resolveDbDir(): string {
-  // 开发期落在工程根 db/；打包后的数据目录由 P9 统一切到 %APPDATA%\ai-studio
-  return app.isPackaged ? join(app.getPath('userData'), 'db') : join(process.cwd(), 'db')
-}
 
 function pad(n: number): string {
   return String(n).padStart(2, '0')

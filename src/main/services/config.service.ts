@@ -1,7 +1,8 @@
-import { app, ipcMain } from 'electron'
+import { ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
+import { resolveDbDir } from './paths'
 
 export interface FloatBallPos {
   x: number | null
@@ -20,10 +21,6 @@ const DEFAULT_CONFIG: AppConfig = {
   baseUrl: 'https://api.zhiaixiaoqi.com',
   model: 'seedream_5.0pro',
   floatBall: { x: null, y: null }
-}
-
-function resolveDbDir(): string {
-  return app.isPackaged ? join(app.getPath('userData'), 'db') : join(process.cwd(), 'db')
 }
 
 async function ensureDbDir(): Promise<string> {

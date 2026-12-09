@@ -1,8 +1,9 @@
-import { app, ipcMain } from 'electron'
+import { ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readConfig } from './config.service'
+import { resolveDbDir, resolveMediaDir } from './paths'
 
 export interface ImageRecord {
   id: string
@@ -43,14 +44,6 @@ function stamp(d: Date): string {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(
     d.getHours()
   )}${pad(d.getMinutes())}${pad(d.getSeconds())}`
-}
-
-function resolveMediaDir(): string {
-  return app.isPackaged ? join(app.getPath('userData'), 'media') : join(process.cwd(), 'media')
-}
-
-function resolveDbDir(): string {
-  return app.isPackaged ? join(app.getPath('userData'), 'db') : join(process.cwd(), 'db')
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))

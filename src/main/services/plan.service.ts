@@ -1,7 +1,8 @@
-import { app, ipcMain } from 'electron'
+import { ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
+import { resolveDbDir } from './paths'
 
 export interface PlanRecord {
   id: string
@@ -18,10 +19,6 @@ export interface PlanRecord {
 
 /** 素材超长截断阈值：10k 字符。 */
 export const MAX_SOURCE_CHARS = 10000
-
-function resolveDbDir(): string {
-  return app.isPackaged ? join(app.getPath('userData'), 'db') : join(process.cwd(), 'db')
-}
 
 async function ensureDbDir(): Promise<string> {
   const dbDir = resolveDbDir()
