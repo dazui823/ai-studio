@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { ProjectRecord } from '../main/services/db.service'
 import type { ChatEvent } from '../main/services/chat.service'
 import type { PlanRecord } from '../main/services/plan.service'
+import type { AppConfig } from '../main/services/config.service'
+import type { ImageRecord } from '../main/services/image.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -34,4 +36,21 @@ contextBridge.exposeInMainWorld('planApi', {
   list: (projectId: string) => ipcRenderer.invoke('plan:list', projectId) as Promise<PlanRecord[]>,
   create: (projectId: string, sourceText: string) =>
     ipcRenderer.invoke('plan:create', projectId, sourceText) as Promise<PlanRecord>
+})
+
+contextBridge.exposeInMainWorld('configApi', {
+  get: () => ipcRenderer.invoke('config:get') as Promise<AppConfig>,
+  set: (patch: Partial<AppConfig>) => ipcRenderer.invoke('config:set', patch) as Promise<AppConfig>
+})
+
+contextBridge.exposeInMainWorld('imageApi', {
+  list: (planId: string) => ipcRenderer.invoke('image:list', planId) as Promise<ImageRecord[]>,
+  generate: (args: {
+    requestId: string
+    planId: string
+    projectId: string
+    prompt: string
+  }) => ipcRenderer.invoke('image:generate', args),
+  cancel: (requestId: string) => ipcRenderer.invoke('image:cancel', requestId),
+  dataUrl: (file: string) => ipcRenderer.invoke('image:dataUrl', file) as Promise<string>
 })

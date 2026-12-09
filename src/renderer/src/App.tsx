@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ProjectPage from '../components/ProjectPage'
 import ChatPanel from '../components/ChatPanel'
+import SettingsPanel from '../components/SettingsPanel'
 import { useProjectStore } from '../store/project.store'
 
 const NAV = ['工作台', '项目', '素材库', '对话', '模型设置']
@@ -34,6 +35,8 @@ export default function App() {
           <ProjectPage />
         ) : view === '对话' ? (
           <ChatPanel />
+        ) : view === '模型设置' ? (
+          <SettingsPanel />
         ) : (
           <div className="placeholder">「{view}」模块在后续阶段接入。</div>
         )}

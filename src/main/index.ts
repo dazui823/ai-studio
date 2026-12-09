@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { registerDbIpc } from './services/db.service'
 import { registerChatIpc } from './services/chat.service'
 import { registerPlanIpc } from './services/plan.service'
+import { registerConfigIpc } from './services/config.service'
+import { registerImageIpc } from './services/image.service'
 
 const createWindow = () => {
   const win = new BrowserWindow({
@@ -30,6 +32,8 @@ app.whenReady().then(() => {
   registerDbIpc()
   registerChatIpc()
   registerPlanIpc()
+  registerConfigIpc()
+  registerImageIpc()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

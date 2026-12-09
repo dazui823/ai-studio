@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePlanStore } from '../store/plan.store'
 import type { PlanRecord } from '../../main/services/plan.service'
+import CoverImage from './CoverImage'
 
 function planToText(plan: PlanRecord): string {
   return [
@@ -63,6 +64,11 @@ export default function PlanPanel({ projectId }: { projectId: string }) {
           <button className="btn btn-ghost" onClick={() => handleCopy(plan)}>
             {copiedId === plan.id ? '已复制' : '复制方案文本'}
           </button>
+          <CoverImage
+            planId={plan.id}
+            projectId={projectId}
+            prompt={`${plan.title}，${plan.hook}`}
+          />
         </div>
       ))}
     </div>

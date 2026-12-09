@@ -2,6 +2,8 @@
 import type { ProjectRecord } from '../../main/services/db.service'
 import type { ChatEvent } from '../../main/services/chat.service'
 import type { PlanRecord } from '../../main/services/plan.service'
+import type { AppConfig } from '../../main/services/config.service'
+import type { ImageRecord } from '../../main/services/image.service'
 
 declare global {
   interface Window {
@@ -19,6 +21,21 @@ declare global {
     planApi: {
       list: (projectId: string) => Promise<PlanRecord[]>
       create: (projectId: string, sourceText: string) => Promise<PlanRecord>
+    }
+    configApi: {
+      get: () => Promise<AppConfig>
+      set: (patch: Partial<AppConfig>) => Promise<AppConfig>
+    }
+    imageApi: {
+      list: (planId: string) => Promise<ImageRecord[]>
+      generate: (args: {
+        requestId: string
+        planId: string
+        projectId: string
+        prompt: string
+      }) => Promise<{ record: ImageRecord; dataUrl: string }>
+      cancel: (requestId: string) => Promise<unknown>
+      dataUrl: (file: string) => Promise<string>
     }
   }
 }
