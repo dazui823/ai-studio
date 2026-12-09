@@ -9,7 +9,7 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "start": "electron-vite preview",
-    "pack": "npm run typecheck && npm run build && electron-builder --win portable"
+    "pack": "npm run typecheck && npm run build && electron-builder --win nsis portable"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -42,12 +42,27 @@
       "icon": "build/icon.ico",
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
           ]
         }
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI创作智能体",
+      "artifactName": "AI创作智能体-1.0.0-setup.${ext}"
     },
     "portable": {
       "artifactName": "AI创作智能体-1.0.0-portable.exe"
