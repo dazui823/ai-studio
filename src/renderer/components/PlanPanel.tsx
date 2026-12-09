@@ -21,6 +21,7 @@ export default function PlanPanel({ projectId }: { projectId: string }) {
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   useEffect(() => {
+    setSource('')
     void loadByProject(projectId)
   }, [projectId, loadByProject])
 
