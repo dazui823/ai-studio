@@ -58,6 +58,11 @@ export async function listImagesByPlan(planId: string): Promise<ImageRecord[]> {
   return all.filter((i) => i.planId === planId)
 }
 
+/** 素材库：返回全部已生成封面图（不按项目/方案过滤）。 */
+export async function listAllImages(): Promise<ImageRecord[]> {
+  return readAllRecords()
+}
+
 async function writeRecords(records: ImageRecord[]): Promise<void> {
   const dbDir = await resolveDbDir()
   await fs.mkdir(dbDir, { recursive: true })
@@ -264,6 +269,7 @@ export function cancelImage(requestId: string): void {
 
 export function registerImageIpc(): void {
   ipcMain.handle('image:list', (_e, planId: string) => listImagesByPlan(planId))
+  ipcMain.handle('image:listAll', () => listAllImages())
   ipcMain.handle('image:generate', (_e, args: Parameters<typeof generateImage>[0]) =>
     generateImage(args)
   )

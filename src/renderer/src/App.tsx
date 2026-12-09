@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import ProjectPage from '../components/ProjectPage'
 import ChatPanel from '../components/ChatPanel'
+import MaterialLibrary from '../components/MaterialLibrary'
 import SettingsPanel from '../components/SettingsPanel'
 import FloatAssistant from '../components/FloatAssistant'
 import { useProjectStore } from '../store/project.store'
@@ -42,6 +43,8 @@ export default function App() {
       <main className="main">
         {view === '项目' ? (
           <ProjectPage />
+        ) : view === '素材库' ? (
+          <MaterialLibrary />
         ) : view === '对话' ? (
           <ChatView />
         ) : view === '模型设置' ? (

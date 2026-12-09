@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('configApi', {
 
 contextBridge.exposeInMainWorld('imageApi', {
   list: (planId: string) => ipcRenderer.invoke('image:list', planId) as Promise<ImageRecord[]>,
+  listAll: () => ipcRenderer.invoke('image:listAll') as Promise<ImageRecord[]>,
   generate: (args: {
     requestId: string
     planId: string

@@ -369,3 +369,22 @@ body {
 .assistant-input-bar .input {
   flex: 1;
 }
+
+.material-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.material-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 180px;
+}
+
+.material-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

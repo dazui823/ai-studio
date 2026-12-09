@@ -29,6 +29,7 @@ declare global {
     }
     imageApi: {
       list: (planId: string) => Promise<ImageRecord[]>
+      listAll: () => Promise<ImageRecord[]>
       generate: (args: {
         requestId: string
         planId: string
