@@ -1,6 +1,6 @@
 {
   "name": "ai-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "本地 AI 创作智能体（Electron + React + Vite + TypeScript）",
   "main": "out/main/index.js",
   "private": true,
@@ -64,10 +64,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "AI创作智能体",
-      "artifactName": "AI创作智能体-1.0.0-setup.${ext}"
+      "artifactName": "AI创作智能体-${version}-setup.${ext}"
     },
     "portable": {
-      "artifactName": "AI创作智能体-1.0.0-portable.exe"
+      "artifactName": "AI创作智能体-${version}-portable.exe"
     },
     "publish": {
       "provider": "github",
