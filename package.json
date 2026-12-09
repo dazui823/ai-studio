@@ -9,7 +9,8 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "start": "electron-vite preview",
-    "pack": "npm run typecheck && npm run build && electron-builder --win nsis portable"
+    "pack": "npm run typecheck && npm run build && electron-builder --win nsis portable",
+    "pack:publish": "npm run typecheck && npm run build && electron-builder --win nsis --publish always"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
