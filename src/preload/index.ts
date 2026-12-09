@@ -22,11 +22,11 @@ contextBridge.exposeInMainWorld('dbApi', {
 })
 
 contextBridge.exposeInMainWorld('chatApi', {
-  start: (sessionId: string, text: string) =>
-    ipcRenderer.invoke('chat:start', sessionId, text),
-  cancel: (sessionId: string) => ipcRenderer.invoke('chat:cancel', sessionId),
-  history: (sessionId: string) =>
-    ipcRenderer.invoke('chat:history', sessionId) as Promise<import('../main/services/chat.service').ChatRecord[]>,
+  start: (projectId: string, text: string) =>
+    ipcRenderer.invoke('chat:start', projectId, text),
+  cancel: (projectId: string) => ipcRenderer.invoke('chat:cancel', projectId),
+  history: (projectId: string) =>
+    ipcRenderer.invoke('chat:history', projectId) as Promise<import('../main/services/chat.service').ChatRecord[]>,
   onEvent: (cb: (payload: ChatEvent) => void) => {
     const handler = (_e: unknown, payload: ChatEvent) => cb(payload)
     ipcRenderer.on('chat:event', handler)

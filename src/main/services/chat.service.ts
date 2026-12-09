@@ -15,7 +15,7 @@ export interface ChatMessage {
 
 export interface ChatRecord {
   id: string
-  sessionId: string
+  projectId: string
   role: 'user' | 'assistant'
   content: string
   createdAt: number
@@ -23,7 +23,7 @@ export interface ChatRecord {
 }
 
 export interface ChatEvent {
-  sessionId: string
+  projectId: string
   message: ChatMessage
 }
 
@@ -48,11 +48,11 @@ const MAX_CONTEXT_MESSAGES = 20
 let msgCounter = 0
 const nextMsgId = () => `msg-${Date.now()}-${msgCounter++}`
 
-function ensureSession(sessionId: string): Session {
-  if (!sessions.has(sessionId)) {
-    sessions.set(sessionId, { history: [], controller: null, manualCancel: false })
+function ensureSession(projectId: string): Session {
+  if (!sessions.has(projectId)) {
+    sessions.set(projectId, { history: [], controller: null, manualCancel: false })
   }
-  return sessions.get(sessionId)!
+  return sessions.get(projectId)!
 }
 
 async function readAllChatRecords(): Promise<ChatRecord[]> {
@@ -75,23 +75,23 @@ async function appendChatRecord(record: ChatRecord): Promise<void> {
   }
 }
 
-/** 从 chat.json 恢复该会话的多轮上下文。 */
-async function restoreHistory(sessionId: string): Promise<void> {
-  const session = ensureSession(sessionId)
+/** 从 chat.json 恢复该项目的多轮上下文。 */
+async function restoreHistory(projectId: string): Promise<void> {
+  const session = ensureSession(projectId)
   if (session.history.length > 0) return
   const all = await readAllChatRecords()
   session.history = all
-    .filter((r) => r.sessionId === sessionId)
+    .filter((r) => r.projectId === projectId)
     .map((r) => ({ role: r.role, content: r.content }))
 }
 
-function emit(event: IpcMainInvokeEvent, sessionId: string, message: ChatMessage): void {
-  event.sender.send('chat:event', { sessionId, message })
+function emit(event: IpcMainInvokeEvent, projectId: string, message: ChatMessage): void {
+  event.sender.send('chat:event', { projectId, message })
 }
 
-async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: string) {
-  await restoreHistory(sessionId)
-  const session = ensureSession(sessionId)
+async function handleStart(event: IpcMainInvokeEvent, projectId: string, text: string) {
+  await restoreHistory(projectId)
+  const session = ensureSession(projectId)
   session.controller?.abort()
   const controller = new AbortController()
   session.controller = controller
@@ -101,7 +101,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
   session.history.push({ role: 'user', content: text })
   void appendChatRecord({
     id: nextMsgId(),
-    sessionId,
+    projectId,
     role: 'user',
     content: text,
     createdAt: Date.now(),
@@ -114,7 +114,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
     const replyId = nextMsgId()
     const acc = `收到：${text}（未配置密钥，本地回声；保存密钥后走真实模型）`
     session.history.push({ role: 'assistant', content: acc })
-    emit(event, sessionId, {
+    emit(event, projectId, {
       id: replyId,
       role: 'assistant',
       content: acc,
@@ -123,7 +123,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
     })
     void appendChatRecord({
       id: replyId,
-      sessionId,
+      projectId,
       role: 'assistant',
       content: acc,
       createdAt: Date.now(),
@@ -191,7 +191,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
         const delta = json.choices?.[0]?.delta?.content ?? ''
         if (delta) {
           acc += delta
-          emit(event, sessionId, {
+          emit(event, projectId, {
             id: replyId,
             role: 'assistant',
             content: acc,
@@ -205,7 +205,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
     clearTimeout(timer)
     if (!acc.trim()) acc = '（模型未返回内容）'
     session.history.push({ role: 'assistant', content: acc })
-    emit(event, sessionId, {
+    emit(event, projectId, {
       id: replyId,
       role: 'assistant',
       content: acc,
@@ -214,7 +214,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
     })
     void appendChatRecord({
       id: replyId,
-      sessionId,
+      projectId,
       role: 'assistant',
       content: acc,
       createdAt: Date.now(),
@@ -226,7 +226,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
 
     if (session.manualCancel) {
       const content = acc || '已取消'
-      emit(event, sessionId, {
+      emit(event, projectId, {
         id: replyId,
         role: 'assistant',
         content,
@@ -235,7 +235,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
       })
       void appendChatRecord({
         id: replyId,
-        sessionId,
+        projectId,
         role: 'assistant',
         content,
         createdAt: Date.now(),
@@ -245,7 +245,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
     }
     if (timeoutFired) {
       const content = '对话超时（120 秒）'
-      emit(event, sessionId, {
+      emit(event, projectId, {
         id: replyId,
         role: 'assistant',
         content,
@@ -254,7 +254,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
       })
       void appendChatRecord({
         id: replyId,
-        sessionId,
+        projectId,
         role: 'assistant',
         content,
         createdAt: Date.now(),
@@ -272,7 +272,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
     } else if (err.message.startsWith('NETWORK:')) {
       content = err.message.slice(9)
     }
-    emit(event, sessionId, {
+    emit(event, projectId, {
       id: replyId,
       role: 'assistant',
       content,
@@ -281,7 +281,7 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
     })
     void appendChatRecord({
       id: replyId,
-      sessionId,
+      projectId,
       role: 'assistant',
       content,
       createdAt: Date.now(),
@@ -291,19 +291,19 @@ async function handleStart(event: IpcMainInvokeEvent, sessionId: string, text: s
   }
 }
 
-function handleCancel(_e: IpcMainInvokeEvent, sessionId: string) {
-  const session = ensureSession(sessionId)
+function handleCancel(_e: IpcMainInvokeEvent, projectId: string) {
+  const session = ensureSession(projectId)
   session.manualCancel = true
   session.controller?.abort()
   return { status: 'cancelled' }
 }
 
 export function registerChatIpc() {
-  ipcMain.handle('chat:start', (e, sessionId: string, text: string) =>
-    handleStart(e, sessionId, text)
+  ipcMain.handle('chat:start', (e, projectId: string, text: string) =>
+    handleStart(e, projectId, text)
   )
-  ipcMain.handle('chat:cancel', (_e, sessionId: string) => handleCancel(_e, sessionId))
-  ipcMain.handle('chat:history', (_e, sessionId: string) =>
-    readAllChatRecords().then((all) => all.filter((r) => r.sessionId === sessionId))
+  ipcMain.handle('chat:cancel', (_e, projectId: string) => handleCancel(_e, projectId))
+  ipcMain.handle('chat:history', (_e, projectId: string) =>
+    readAllChatRecords().then((all) => all.filter((r) => r.projectId === projectId))
   )
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useProjectStore } from '../store/project.store'
 import { NewProjectInputSchema } from '../shared/types/project'
 import PlanPanel from './PlanPanel'
+import ChatPanel from './ChatPanel'
 
 export default function ProjectPage() {
   const { projects, activeId, select, create, removeByIds } = useProjectStore()
@@ -92,6 +93,7 @@ export default function ProjectPage() {
             </button>
           </div>
           <PlanPanel projectId={active.id} />
+          <ChatPanel projectId={active.id} />
         </>
       )}
     </div>

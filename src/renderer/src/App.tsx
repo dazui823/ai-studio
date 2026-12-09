@@ -6,6 +6,12 @@ import FloatAssistant from '../components/FloatAssistant'
 import { useProjectStore } from '../store/project.store'
 import { useUiStore, type ViewKey } from '../store/ui.store'
 
+function ChatView() {
+  const activeId = useProjectStore((s) => s.activeId)
+  if (!activeId) return <div className="placeholder">请先在「项目」页新建或选择一个项目。</div>
+  return <ChatPanel projectId={activeId} />
+}
+
 const NAV: ViewKey[] = ['工作台', '项目', '素材库', '对话', '模型设置']
 
 export default function App() {
@@ -37,7 +43,7 @@ export default function App() {
         {view === '项目' ? (
           <ProjectPage />
         ) : view === '对话' ? (
-          <ChatPanel />
+          <ChatView />
         ) : view === '模型设置' ? (
           <SettingsPanel />
         ) : (

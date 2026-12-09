@@ -14,9 +14,9 @@ declare global {
       backup: () => Promise<string>
     }
     chatApi: {
-      start: (sessionId: string, text: string) => Promise<unknown>
-      cancel: (sessionId: string) => Promise<unknown>
-      history: (sessionId: string) => Promise<ChatRecord[]>
+      start: (projectId: string, text: string) => Promise<unknown>
+      cancel: (projectId: string) => Promise<unknown>
+      history: (projectId: string) => Promise<ChatRecord[]>
       onEvent: (cb: (payload: ChatEvent) => void) => () => void
     }
     planApi: {

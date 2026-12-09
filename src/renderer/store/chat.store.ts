@@ -1,17 +1,17 @@
 import { create } from 'zustand'
 import type { ChatMessage } from '../../main/services/chat.service'
 
-const SESSION_ID = 'default-session'
 const MAX_MESSAGES = 20
 
 interface ChatState {
   messages: ChatMessage[]
   sending: boolean
   subscribed: boolean
+  projectId: string | null
   subscribe: () => void
-  loadHistory: () => Promise<void>
-  send: (text: string) => Promise<void>
-  cancel: () => void
+  loadHistory: (projectId: string) => Promise<void>
+  send: (projectId: string, text: string) => Promise<void>
+  cancel: (projectId: string) => void
   appendNotice: (text: string) => void
 }
 
@@ -21,9 +21,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
   sending: false,
   subscribed: false,
+  projectId: null,
   subscribe: () => {
     if (get().subscribed) return
-    window.chatApi.onEvent(({ message }) => {
+    window.chatApi.onEvent(({ projectId: pid, message }) => {
+      if (get().projectId !== pid) return
       set((s) => {
         const idx = s.messages.findIndex((m) => m.id === message.id)
         if (idx === -1) return { messages: [...s.messages, message] }
@@ -41,11 +43,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     })
     set({ subscribed: true })
   },
-  loadHistory: async () => {
-    const records = await window.chatApi.history(SESSION_ID)
-    set({ messages: records as ChatMessage[] })
+  loadHistory: async (projectId) => {
+    const records = await window.chatApi.history(projectId)
+    set({ projectId, messages: records as ChatMessage[] })
   },
-  send: async (text) => {
+  send: async (projectId, text) => {
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -53,11 +55,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       createdAt: Date.now(),
       status: 'done'
     }
-    set((s) => ({ messages: [...s.messages, userMsg], sending: true }))
-    await window.chatApi.start(SESSION_ID, text)
+    set((s) => ({ messages: [...s.messages, userMsg], sending: true, projectId }))
+    await window.chatApi.start(projectId, text)
   },
-  cancel: () => {
-    void window.chatApi.cancel(SESSION_ID)
+  cancel: (projectId) => {
+    void window.chatApi.cancel(projectId)
     set({ sending: false })
   },
   appendNotice: (text) => {

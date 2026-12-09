@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { useChatStore } from '../store/chat.store'
 
-export default function ChatPanel() {
+interface ChatPanelProps {
+  projectId: string
+}
+
+export default function ChatPanel({ projectId }: ChatPanelProps) {
   const { messages, sending, subscribe, loadHistory, send, cancel } = useChatStore()
   const [text, setText] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     subscribe()
-    void loadHistory()
-  }, [subscribe, loadHistory])
+    void loadHistory(projectId)
+  }, [subscribe, loadHistory, projectId])
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
@@ -19,7 +23,7 @@ export default function ChatPanel() {
     const value = text.trim()
     if (!value || sending) return
     setText('')
-    await send(value)
+    await send(projectId, value)
   }
 
   return (
@@ -53,7 +57,7 @@ export default function ChatPanel() {
           disabled={sending}
         />
         {sending ? (
-          <button className="btn btn-danger" onClick={cancel}>
+          <button className="btn btn-danger" onClick={() => cancel(projectId)}>
             取消
           </button>
         ) : (

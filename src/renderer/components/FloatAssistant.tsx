@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useChatStore, MAX_MESSAGES } from '../store/chat.store'
 import { useUiStore, matchCommand } from '../store/ui.store'
 import { useConfigStore } from '../store/config.store'
+import { useProjectStore } from '../store/project.store'
 
 export default function FloatAssistant() {
   const [open, setOpen] = useState(false)
   const { messages, sending, subscribe, loadHistory, send, cancel, appendNotice } = useChatStore()
   const { setView } = useUiStore()
+  const activeId = useProjectStore((s) => s.activeId)
   const { config, load, saveBallPos } = useConfigStore()
   const [input, setInput] = useState('')
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
@@ -16,8 +18,8 @@ export default function FloatAssistant() {
   useEffect(() => {
     void load()
     subscribe()
-    void loadHistory()
-  }, [load, subscribe, loadHistory])
+    if (activeId) void loadHistory(activeId)
+  }, [load, subscribe, loadHistory, activeId])
 
   useEffect(() => {
     if (config?.floatBall.x != null && config?.floatBall.y != null) {
@@ -54,6 +56,10 @@ export default function FloatAssistant() {
   const handleSend = async () => {
     const text = input.trim()
     if (!text || sending) return
+    if (!activeId) {
+      appendNotice('请先在「项目」页新建或选择一个项目。')
+      return
+    }
     setInput('')
     const cmd = matchCommand(text)
     if (cmd) {
@@ -65,7 +71,7 @@ export default function FloatAssistant() {
       appendNotice('未配置对话密钥，请先到「模型设置」填写。')
       return
     }
-    await send(text)
+    await send(activeId, text)
   }
 
   const shown = messages.slice(-MAX_MESSAGES)
@@ -112,7 +118,7 @@ export default function FloatAssistant() {
               }}
             />
             {sending ? (
-              <button className="btn btn-danger" onClick={cancel}>
+              <button className="btn btn-danger" onClick={() => cancel(activeId ?? '')}>
                 取消
               </button>
             ) : (
