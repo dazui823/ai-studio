@@ -1,10 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ProjectPage from '../components/ProjectPage'
+import { useProjectStore } from '../store/project.store'
 
 const NAV = ['工作台', '项目', '素材库', '对话', '模型设置']
 
 export default function App() {
   const [view, setView] = useState('项目')
+  const init = useProjectStore((s) => s.init)
+
+  useEffect(() => {
+    void init()
+  }, [init])
 
   return (
     <div className="layout">

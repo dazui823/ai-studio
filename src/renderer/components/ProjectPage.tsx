@@ -3,21 +3,34 @@ import { useProjectStore } from '../store/project.store'
 import { NewProjectInputSchema } from '../shared/types/project'
 
 export default function ProjectPage() {
-  const { projects, activeId, select, create } = useProjectStore()
+  const { projects, activeId, select, create, removeByIds } = useProjectStore()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState('')
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     const parsed = NewProjectInputSchema.safeParse({ name, description })
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '输入不合法')
       return
     }
-    create(parsed.data)
-    setName('')
-    setDescription('')
-    setError('')
+    try {
+      await create(parsed.data)
+      setName('')
+      setDescription('')
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '创建失败')
+    }
+  }
+
+  const handleRemoveActive = async () => {
+    if (!activeId) return
+    try {
+      await removeByIds([activeId])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '删除失败')
+    }
   }
 
   const active = projects.find((p) => p.id === activeId) ?? null
@@ -72,6 +85,9 @@ export default function ProjectPage() {
           <h2>当前选中</h2>
           <div className="project-name">{active.name}</div>
           <div className="project-desc">{active.description || '（无描述）'}</div>
+          <button className="btn btn-danger" onClick={handleRemoveActive}>
+            删除选中项目（先备份再按 id 删）
+          </button>
         </div>
       )}
     </div>

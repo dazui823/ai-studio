@@ -4,4 +4,6 @@ release/
 dist/
 *.log
 db/*.json
+db-backup-*/
 media/
+media-backup-*/

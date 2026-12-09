@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
+import { registerDbIpc } from './services/db.service'
 
 const createWindow = () => {
   const win = new BrowserWindow({
@@ -24,6 +25,7 @@ const createWindow = () => {
 }
 
 app.whenReady().then(() => {
+  registerDbIpc()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

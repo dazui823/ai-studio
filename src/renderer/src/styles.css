@@ -113,6 +113,14 @@ body {
   background: #4080ff;
 }
 
+.btn-danger {
+  background: #f53f3f;
+}
+
+.btn-danger:hover {
+  background: #f76560;
+}
+
 .error {
   color: #f53f3f;
   font-size: 13px;
