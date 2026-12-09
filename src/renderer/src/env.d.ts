@@ -27,6 +27,9 @@ declare global {
       get: () => Promise<AppConfig>
       set: (patch: Partial<AppConfig>) => Promise<AppConfig>
     }
+    appApi: {
+      reportError: (scope: string, err: unknown) => Promise<unknown>
+    }
     imageApi: {
       list: (planId: string) => Promise<ImageRecord[]>
       listAll: () => Promise<ImageRecord[]>

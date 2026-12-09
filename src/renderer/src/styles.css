@@ -388,3 +388,14 @@ body {
   flex-direction: column;
   gap: 4px;
 }
+
+.error-boundary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 32px;
+  background: #ffffff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+  margin: 24px;
+}

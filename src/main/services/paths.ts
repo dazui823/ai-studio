@@ -19,3 +19,7 @@ export function resolveDbDir(): string {
 export function resolveMediaDir(): string {
   return join(resolveAppDataDir(), 'media')
 }
+
+export function resolveLogDir(): string {
+  return join(resolveAppDataDir(), 'logs')
+}

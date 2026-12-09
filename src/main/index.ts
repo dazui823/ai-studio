@@ -5,6 +5,7 @@ import { registerChatIpc } from './services/chat.service'
 import { registerPlanIpc } from './services/plan.service'
 import { registerConfigIpc } from './services/config.service'
 import { registerImageIpc } from './services/image.service'
+import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 
 const createWindow = () => {
   const win = new BrowserWindow({
@@ -29,6 +30,8 @@ const createWindow = () => {
 }
 
 app.whenReady().then(() => {
+  attachProcessHandlers()
+  registerLoggerIpc()
   registerDbIpc()
   registerChatIpc()
   registerPlanIpc()
