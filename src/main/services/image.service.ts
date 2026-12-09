@@ -118,7 +118,7 @@ async function postImage(
     if (e instanceof Error && e.name === 'AbortError') {
       throw new ImageError('出图超时（120 秒）', 'timeout')
     }
-    throw new ImageError('fetch failed', 'network')
+    throw new ImageError('网络连接失败，请检查网络后重试', 'network')
   } finally {
     clearTimeout(timer)
   }
@@ -158,7 +158,7 @@ async function downloadToLocal(url: string, projectId: string): Promise<string> 
   try {
     res = await fetch(url)
   } catch {
-    throw new ImageError('fetch failed', 'network')
+    throw new ImageError('网络连接失败，请检查网络后重试', 'network')
   }
   if (!res.ok) throw new ImageError(`下载图片失败 HTTP ${res.status}`, 'network')
   const buf = Buffer.from(await res.arrayBuffer())

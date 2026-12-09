@@ -154,6 +154,16 @@ async function handleStart(event: IpcMainInvokeEvent, projectId: string, text: s
     if (res.status === 401) {
       throw new Error('AUTH:对话密钥无效（HTTP 401）：Invalid token')
     }
+    if (res.status === 402) {
+      let msg = '账户余额不足'
+      try {
+        const body = await res.json()
+        msg = body.message ?? body.error?.message ?? msg
+      } catch {
+        // 忽略解析失败，保留默认文案
+      }
+      throw new Error(`UPSTREAM:对话账户余额不足（HTTP 402）：${msg}`)
+    }
     if (!res.ok) {
       let msg = `HTTP ${res.status}`
       try {
@@ -264,7 +274,9 @@ async function handleStart(event: IpcMainInvokeEvent, projectId: string, text: s
     }
 
     const err = e as Error
-    let content = 'fetch failed'
+    const isNetwork =
+      err.name === 'TypeError' || /fetch failed|Failed to fetch|NetworkError/i.test(err.message)
+    let content = isNetwork ? '网络连接失败，请检查网络后重试' : err.message || '请求失败'
     if (err.message.startsWith('AUTH:')) {
       content = err.message.slice(5)
     } else if (err.message.startsWith('UPSTREAM:')) {
