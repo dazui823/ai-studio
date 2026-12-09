@@ -1,21 +1,33 @@
+import { useState } from 'react'
+import ProjectPage from '../components/ProjectPage'
+
 const NAV = ['工作台', '项目', '素材库', '对话', '模型设置']
 
 export default function App() {
+  const [view, setView] = useState('项目')
+
   return (
     <div className="layout">
       <aside className="sidebar">
         <div className="logo">AI 创作智能体</div>
         <nav className="nav">
           {NAV.map((item) => (
-            <div key={item} className="nav-item">
+            <div
+              key={item}
+              className={`nav-item${item === view ? ' active' : ''}`}
+              onClick={() => setView(item)}
+            >
               {item}
             </div>
           ))}
         </nav>
       </aside>
       <main className="main">
-        <h1>P0 骨架已启动</h1>
-        <p>Electron + React + Vite + TypeScript 最小可运行窗口，后续模块在此基础上叠加。</p>
+        {view === '项目' ? (
+          <ProjectPage />
+        ) : (
+          <div className="placeholder">「{view}」模块在后续阶段接入。</div>
+        )}
       </main>
     </div>
   )

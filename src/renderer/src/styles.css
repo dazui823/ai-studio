@@ -41,21 +41,120 @@ body {
   padding: 10px 12px;
   border-radius: 8px;
   color: #4e5969;
-  cursor: default;
+  cursor: pointer;
+}
+
+.nav-item.active {
+  background: #e8f3ff;
+  color: #165dff;
+  font-weight: 600;
 }
 
 .main {
   flex: 1;
-  padding: 32px;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.placeholder {
+  color: #86909c;
+  padding: 24px;
+}
+
+.project-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel {
+  background: #ffffff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.main h1 {
-  font-size: 22px;
+.panel h2 {
+  font-size: 15px;
 }
 
-.main p {
+.input {
+  padding: 10px 12px;
+  border: 1px solid #c9cdd4;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+}
+
+.input:focus {
+  border-color: #165dff;
+}
+
+.textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.btn {
+  align-self: flex-start;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #165dff;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: #4080ff;
+}
+
+.error {
+  color: #f53f3f;
+  font-size: 13px;
+}
+
+.empty {
+  color: #86909c;
+  font-size: 14px;
+}
+
+.project-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.project-item {
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.project-item.active {
+  border-color: #165dff;
+  background: #f2f7ff;
+}
+
+.project-name {
+  font-weight: 600;
+}
+
+.project-desc {
   color: #4e5969;
+  font-size: 13px;
+}
+
+.project-meta {
+  color: #86909c;
+  font-size: 12px;
 }
