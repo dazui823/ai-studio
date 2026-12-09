@@ -23,10 +23,11 @@ export class ImageError extends Error {
   }
 }
 
-const POLL_INTERVAL = 3000
-const POLL_TIMEOUT = 180000
-const ASPECT_RATIO = '9:16'
-const RESOLUTION = '1K'
+// 9:16 竖版封面（Kwai-Kolors/Kolors 推荐尺寸）
+const IMAGE_SIZE = '720x1280'
+const INFERENCE_STEPS = 20
+const GUIDANCE_SCALE = 7.5
+const FETCH_TIMEOUT_MS = 120000
 
 // 1x1 透明 PNG，仅假服务器模拟落盘用，不代表真实出图结果。
 const MOCK_PNG_BASE64 =
@@ -63,23 +64,37 @@ async function writeRecords(records: ImageRecord[]): Promise<void> {
   await fs.writeFile(join(dbDir, 'images.json'), JSON.stringify(records, null, 2), 'utf-8')
 }
 
-async function safeJson(res: Response): Promise<{ message?: string; error?: { message?: string } }> {
+interface UpstreamBody {
+  message?: string
+  error?: { message?: string }
+  code?: number
+  data?: string
+}
+
+async function safeJson(res: Response): Promise<UpstreamBody> {
   try {
-    return await res.json()
+    return (await res.json()) as UpstreamBody
   } catch {
     return {}
   }
 }
 
-async function postTask(
+function upstreamMessage(body: UpstreamBody, fallback: string): string {
+  return body.message ?? body.error?.message ?? body.data ?? fallback
+}
+
+/** 调硅基流动同步绘图接口，返回图片 URL（URL 仅有效 1 小时，需及时下载）。 */
+async function postImage(
   apiKey: string,
   baseUrl: string,
   model: string,
   prompt: string
 ): Promise<string> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   let res: Response
   try {
-    res = await fetch(`${baseUrl}/zxq/tasks`, {
+    res = await fetch(`${baseUrl}/v1/images/generations`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -88,63 +103,47 @@ async function postTask(
       body: JSON.stringify({
         model,
         prompt,
-        aspect_ratio: ASPECT_RATIO,
-        resolution: RESOLUTION,
-        watermark: false
-      })
+        image_size: IMAGE_SIZE,
+        num_inference_steps: INFERENCE_STEPS,
+        guidance_scale: GUIDANCE_SCALE
+      }),
+      signal: controller.signal
     })
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new ImageError('出图超时（120 秒）', 'timeout')
+    }
     throw new ImageError('fetch failed', 'network')
+  } finally {
+    clearTimeout(timer)
   }
 
   if (res.status === 401) {
-    throw new ImageError('出图密钥无效（HTTP 401）：Invalid token', 'auth')
+    const body = await safeJson(res)
+    throw new ImageError(`出图密钥无效（HTTP 401）：${upstreamMessage(body, 'Invalid token')}`, 'auth')
   }
   if (!res.ok) {
     const body = await safeJson(res)
-    const msg = body.message ?? body.error?.message ?? `HTTP ${res.status}`
+    const msg = upstreamMessage(body, `HTTP ${res.status}`)
+    if (res.status === 402) {
+      throw new ImageError(`出图账户余额不足（HTTP 402）：${msg}`, 'upstream')
+    }
     throw new ImageError(msg, 'upstream')
   }
-  const data = (await res.json()) as { id: string }
-  return data.id
+
+  const data = (await res.json()) as { images?: Array<{ url?: string }> }
+  const url = data.images?.[0]?.url
+  if (!url) throw new ImageError('上游未返回图片地址', 'upstream')
+  return url
 }
 
-async function pollTask(
-  baseUrl: string,
-  taskId: string,
-  requestId: string
-): Promise<string> {
-  const start = Date.now()
-  while (true) {
-    if (cancellations.has(requestId)) {
-      throw new ImageError('已取消', 'cancelled')
-    }
-    let res: Response
-    try {
-      res = await fetch(`${baseUrl}/zxq/tasks/${taskId}`)
-    } catch {
-      throw new ImageError('fetch failed', 'network')
-    }
-    if (!res.ok) throw new ImageError(`查询失败 HTTP ${res.status}`, 'network')
-
-    const data = (await res.json()) as {
-      status: 'queued' | 'processing' | 'completed' | 'failed'
-      image_url?: string
-      result_url?: string
-      message?: string
-    }
-
-    if (data.status === 'completed') {
-      return data.image_url ?? data.result_url ?? ''
-    }
-    if (data.status === 'failed') {
-      throw new ImageError(`任务失败：${data.status} ${data.message ?? ''}`.trim(), 'upstream')
-    }
-    if (Date.now() - start > POLL_TIMEOUT) {
-      throw new ImageError('出图超时（180 秒）', 'timeout')
-    }
-    await delay(POLL_INTERVAL)
-  }
+function extFromUrl(url: string): 'png' | 'jpeg' {
+  const file = url.split('/').pop() ?? ''
+  const m = /\.([a-z0-9]+)(?:\?|$)/i.exec(file)
+  if (!m) return 'png'
+  const ext = m[1].toLowerCase()
+  if (ext === 'jpg' || ext === 'jpeg') return 'jpeg'
+  return 'png'
 }
 
 async function downloadToLocal(url: string, projectId: string): Promise<string> {
@@ -158,12 +157,14 @@ async function downloadToLocal(url: string, projectId: string): Promise<string> 
   }
   if (!res.ok) throw new ImageError(`下载图片失败 HTTP ${res.status}`, 'network')
   const buf = Buffer.from(await res.arrayBuffer())
-  const file = join(dir, `${stamp(new Date())}.jpg`)
-  await fs.writeFile(file, buf)
-  return join('projects', projectId, 'images', `${stamp(new Date())}.jpg`)
+  const ext = extFromUrl(url)
+  const suffix = ext === 'jpeg' ? 'jpg' : 'png'
+  const fileName = `${stamp(new Date())}.${suffix}`
+  await fs.writeFile(join(dir, fileName), buf)
+  return join('projects', projectId, 'images', fileName)
 }
 
-/** 假服务器模拟：无 key 时本地流转 queued → processing → completed / failed。 */
+/** 假服务器模拟：无 key 时本地落盘一张占位图。 */
 async function mockGenerate(
   requestId: string,
   projectId: string,
@@ -184,7 +185,7 @@ async function mockGenerate(
   return { file: join('projects', projectId, 'images', fileName), dataUrl }
 }
 
-async function withRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn()
   } catch (e) {
@@ -219,16 +220,13 @@ export async function generateImage(args: {
     file = mock.file
     dataUrl = mock.dataUrl
   } else {
-    const taskId = await withRetry(
-      () => postTask(cfg.apiKey, cfg.baseUrl, cfg.model, prompt),
-      '提交任务'
-    )
-    const url = await withRetry(() => pollTask(cfg.baseUrl, taskId, requestId), '轮询任务')
-    if (!url) throw new ImageError('上游未返回图片地址', 'upstream')
+    if (cancellations.has(requestId)) throw new ImageError('已取消', 'cancelled')
+    const url = await withRetry(() => postImage(cfg.apiKey, cfg.baseUrl, cfg.model, prompt))
     file = await downloadToLocal(url, projectId)
     const abs = join(resolveMediaDir(), file)
     const buf = await fs.readFile(abs)
-    dataUrl = `data:image/jpeg;base64,${buf.toString('base64')}`
+    const mime = file.endsWith('.png') ? 'png' : 'jpeg'
+    dataUrl = `data:image/${mime};base64,${buf.toString('base64')}`
   }
 
   const record: ImageRecord = {

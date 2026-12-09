@@ -19,9 +19,9 @@ export interface AppConfig {
 
 const DEFAULT_CONFIG: AppConfig = {
   apiKey: '',
-  baseUrl: 'https://api.zhiaixiaoqi.com',
-  model: 'seedream_5.0pro',
-  chatModel: 'deepseek-ai/DeepSeek-V4.1-Flash',
+  baseUrl: 'https://api.siliconflow.cn',
+  model: 'Kwai-Kolors/Kolors',
+  chatModel: 'Qwen/Qwen2.5-7B-Instruct',
   floatBall: { x: null, y: null }
 }
 
