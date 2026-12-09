@@ -1,10 +1,11 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { registerDbIpc } from './services/db.service'
 import { registerChatIpc } from './services/chat.service'
 import { registerPlanIpc } from './services/plan.service'
 import { registerConfigIpc } from './services/config.service'
 import { registerImageIpc } from './services/image.service'
+import { registerUpdaterIpc } from './services/updater.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 
 const createWindow = () => {
@@ -37,6 +38,8 @@ app.whenReady().then(() => {
   registerPlanIpc()
   registerConfigIpc()
   registerImageIpc()
+  registerUpdaterIpc()
+  ipcMain.handle('app:version', () => app.getVersion())
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

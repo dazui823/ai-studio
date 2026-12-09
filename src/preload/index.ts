@@ -4,6 +4,7 @@ import type { ChatEvent } from '../main/services/chat.service'
 import type { PlanRecord } from '../main/services/plan.service'
 import type { AppConfig } from '../main/services/config.service'
 import type { ImageRecord } from '../main/services/image.service'
+import type { UpdateEvent } from '../main/services/updater.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -47,7 +48,19 @@ contextBridge.exposeInMainWorld('configApi', {
 
 contextBridge.exposeInMainWorld('appApi', {
   reportError: (scope: string, err: unknown) =>
-    ipcRenderer.invoke('app:reportError', scope, err)
+    ipcRenderer.invoke('app:reportError', scope, err),
+  version: () => ipcRenderer.invoke('app:version') as Promise<string>
+})
+
+contextBridge.exposeInMainWorld('updaterApi', {
+  check: () => ipcRenderer.invoke('updater:check'),
+  download: () => ipcRenderer.invoke('updater:download'),
+  install: () => ipcRenderer.invoke('updater:install'),
+  onEvent: (cb: (payload: UpdateEvent) => void) => {
+    const handler = (_e: unknown, payload: UpdateEvent) => cb(payload)
+    ipcRenderer.on('updater:event', handler)
+    return () => ipcRenderer.removeListener('updater:event', handler)
+  }
 })
 
 contextBridge.exposeInMainWorld('imageApi', {

@@ -4,6 +4,7 @@ import type { ChatEvent, ChatRecord } from '../../main/services/chat.service'
 import type { PlanRecord } from '../../main/services/plan.service'
 import type { AppConfig } from '../../main/services/config.service'
 import type { ImageRecord } from '../../main/services/image.service'
+import type { UpdateEvent } from '../../main/services/updater.service'
 
 declare global {
   interface Window {
@@ -29,6 +30,13 @@ declare global {
     }
     appApi: {
       reportError: (scope: string, err: unknown) => Promise<unknown>
+      version: () => Promise<string>
+    }
+    updaterApi: {
+      check: () => Promise<unknown>
+      download: () => Promise<unknown>
+      install: () => Promise<unknown>
+      onEvent: (cb: (payload: UpdateEvent) => void) => () => void
     }
     imageApi: {
       list: (planId: string) => Promise<ImageRecord[]>
