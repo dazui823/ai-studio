@@ -427,3 +427,9 @@ body {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+.archive-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
