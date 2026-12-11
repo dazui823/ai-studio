@@ -617,3 +617,39 @@ body {
   color: #4e5969;
   white-space: pre-wrap;
 }
+
+/* ---------- 屏幕录制 ---------- */
+.rec-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.rec-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.rec-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #fff;
+}
+
+.rec-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rec-video {
+  width: 100%;
+  max-height: 420px;
+  border-radius: 8px;
+  background: #000;
+}

@@ -6,6 +6,7 @@ import type { AppConfig } from '../../main/services/config.service'
 import type { ImageRecord } from '../../main/services/image.service'
 import type { UpdateEvent } from '../../main/services/updater.service'
 import type { KbChunk, KbDoc, KbHit } from '../../main/services/knowledge.service'
+import type { RecordItem, RecordSource } from '../../main/services/record.service'
 
 declare global {
   interface Window {
@@ -57,6 +58,14 @@ declare global {
       add: (input: { title?: string; fileName: string; text: string }) => Promise<KbDoc>
       remove: (docId: string) => Promise<KbDoc[]>
       search: (query: string, topK?: number) => Promise<KbHit[]>
+    }
+    recordApi: {
+      sources: () => Promise<RecordSource[]>
+      select: (sourceId: string) => Promise<unknown>
+      save: (input: { data: Uint8Array; durationMs: number; mime: string }) => Promise<RecordItem>
+      list: () => Promise<RecordItem[]>
+      openInSystem: (file: string) => Promise<unknown>
+      remove: (id: string) => Promise<RecordItem[]>
     }
   }
 }

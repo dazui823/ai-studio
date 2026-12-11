@@ -6,6 +6,7 @@ import { registerPlanIpc } from './services/plan.service'
 import { registerConfigIpc } from './services/config.service'
 import { registerImageIpc } from './services/image.service'
 import { registerKnowledgeIpc } from './services/knowledge.service'
+import { registerMediaSchemePrivileges, registerRecordIpc } from './services/record.service'
 import { registerUpdaterIpc } from './services/updater.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 
@@ -31,6 +32,9 @@ const createWindow = () => {
   }
 }
 
+// media:// 必须在 app ready 之前注册为特权协议
+registerMediaSchemePrivileges()
+
 app.whenReady().then(() => {
   attachProcessHandlers()
   registerLoggerIpc()
@@ -40,6 +44,7 @@ app.whenReady().then(() => {
   registerConfigIpc()
   registerImageIpc()
   registerKnowledgeIpc()
+  registerRecordIpc()
   registerUpdaterIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()

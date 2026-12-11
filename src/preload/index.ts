@@ -6,6 +6,7 @@ import type { AppConfig } from '../main/services/config.service'
 import type { ImageRecord } from '../main/services/image.service'
 import type { UpdateEvent } from '../main/services/updater.service'
 import type { KbChunk, KbDoc, KbHit } from '../main/services/knowledge.service'
+import type { RecordItem, RecordSource } from '../main/services/record.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -85,4 +86,14 @@ contextBridge.exposeInMainWorld('kbApi', {
   remove: (docId: string) => ipcRenderer.invoke('kb:remove', docId) as Promise<KbDoc[]>,
   search: (query: string, topK?: number) =>
     ipcRenderer.invoke('kb:search', query, topK) as Promise<KbHit[]>
+})
+
+contextBridge.exposeInMainWorld('recordApi', {
+  sources: () => ipcRenderer.invoke('record:sources') as Promise<RecordSource[]>,
+  select: (sourceId: string) => ipcRenderer.invoke('record:select', sourceId),
+  save: (input: { data: Uint8Array; durationMs: number; mime: string }) =>
+    ipcRenderer.invoke('record:save', input) as Promise<RecordItem>,
+  list: () => ipcRenderer.invoke('record:list') as Promise<RecordItem[]>,
+  openInSystem: (file: string) => ipcRenderer.invoke('record:open', file),
+  remove: (id: string) => ipcRenderer.invoke('record:remove', id) as Promise<RecordItem[]>
 })
