@@ -526,3 +526,94 @@ body {
   flex-direction: column;
   gap: 12px;
 }
+
+/* ---------- 知识库 ---------- */
+.kb-tip {
+  color: #86909c;
+  font-size: 13px;
+}
+
+.kb-drop {
+  border: 1px dashed #c9cdd4;
+  border-radius: 10px;
+  padding: 26px;
+  text-align: center;
+  color: #86909c;
+  font-size: 13px;
+  cursor: pointer;
+  background: #fafbfc;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.kb-drop:hover,
+.kb-drop.dragging {
+  border-color: #165dff;
+  color: #165dff;
+  background: #f2f6ff;
+}
+
+.kb-msg {
+  color: #00a870;
+  font-size: 13px;
+}
+
+.kb-err {
+  color: #f53f3f;
+  font-size: 13px;
+}
+
+.kb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kb-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #fff;
+}
+
+.kb-item-main {
+  min-width: 0;
+}
+
+.kb-item-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-item-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.kb-chunk {
+  border-left: 3px solid #e5e6eb;
+  padding: 8px 0 8px 12px;
+  display: flex;
+  gap: 10px;
+}
+
+.kb-chunk-no {
+  color: #86909c;
+  font-size: 12px;
+  flex-shrink: 0;
+  padding-top: 3px;
+}
+
+.kb-chunk-text {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #4e5969;
+  white-space: pre-wrap;
+}

@@ -5,6 +5,7 @@ import { registerChatIpc } from './services/chat.service'
 import { registerPlanIpc } from './services/plan.service'
 import { registerConfigIpc } from './services/config.service'
 import { registerImageIpc } from './services/image.service'
+import { registerKnowledgeIpc } from './services/knowledge.service'
 import { registerUpdaterIpc } from './services/updater.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 
@@ -38,6 +39,7 @@ app.whenReady().then(() => {
   registerPlanIpc()
   registerConfigIpc()
   registerImageIpc()
+  registerKnowledgeIpc()
   registerUpdaterIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()

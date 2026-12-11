@@ -5,6 +5,7 @@ import type { PlanRecord } from '../../main/services/plan.service'
 import type { AppConfig } from '../../main/services/config.service'
 import type { ImageRecord } from '../../main/services/image.service'
 import type { UpdateEvent } from '../../main/services/updater.service'
+import type { KbChunk, KbDoc, KbHit } from '../../main/services/knowledge.service'
 
 declare global {
   interface Window {
@@ -49,6 +50,13 @@ declare global {
       }) => Promise<{ record: ImageRecord; dataUrl: string }>
       cancel: (requestId: string) => Promise<unknown>
       dataUrl: (file: string) => Promise<string>
+    }
+    kbApi: {
+      list: () => Promise<KbDoc[]>
+      chunks: (docId: string) => Promise<KbChunk[]>
+      add: (input: { title?: string; fileName: string; text: string }) => Promise<KbDoc>
+      remove: (docId: string) => Promise<KbDoc[]>
+      search: (query: string, topK?: number) => Promise<KbHit[]>
     }
   }
 }

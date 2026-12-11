@@ -3,6 +3,7 @@ import ProjectPage from '../components/ProjectPage'
 import ChatPanel from '../components/ChatPanel'
 import HomePage from '../components/HomePage'
 import MaterialLibrary from '../components/MaterialLibrary'
+import KnowledgePanel from '../components/KnowledgePanel'
 import SettingsPanel from '../components/SettingsPanel'
 import FloatAssistant from '../components/FloatAssistant'
 import { useProjectStore } from '../store/project.store'
@@ -14,7 +15,7 @@ function ChatView() {
   return <ChatPanel projectId={activeId} />
 }
 
-const NAV: ViewKey[] = ['工作台', '项目', '素材库', '对话', '模型设置']
+const NAV: ViewKey[] = ['工作台', '项目', '素材库', '知识库', '对话', '模型设置']
 
 export default function App() {
   const view = useUiStore((s) => s.view)
@@ -48,6 +49,8 @@ export default function App() {
           <ProjectPage />
         ) : view === '素材库' ? (
           <MaterialLibrary />
+        ) : view === '知识库' ? (
+          <KnowledgePanel />
         ) : view === '对话' ? (
           <ChatView />
         ) : view === '模型设置' ? (

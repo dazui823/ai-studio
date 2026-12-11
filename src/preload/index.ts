@@ -5,6 +5,7 @@ import type { PlanRecord } from '../main/services/plan.service'
 import type { AppConfig } from '../main/services/config.service'
 import type { ImageRecord } from '../main/services/image.service'
 import type { UpdateEvent } from '../main/services/updater.service'
+import type { KbChunk, KbDoc, KbHit } from '../main/services/knowledge.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -74,4 +75,14 @@ contextBridge.exposeInMainWorld('imageApi', {
   }) => ipcRenderer.invoke('image:generate', args),
   cancel: (requestId: string) => ipcRenderer.invoke('image:cancel', requestId),
   dataUrl: (file: string) => ipcRenderer.invoke('image:dataUrl', file) as Promise<string>
+})
+
+contextBridge.exposeInMainWorld('kbApi', {
+  list: () => ipcRenderer.invoke('kb:list') as Promise<KbDoc[]>,
+  chunks: (docId: string) => ipcRenderer.invoke('kb:chunks', docId) as Promise<KbChunk[]>,
+  add: (input: { title?: string; fileName: string; text: string }) =>
+    ipcRenderer.invoke('kb:add', input) as Promise<KbDoc>,
+  remove: (docId: string) => ipcRenderer.invoke('kb:remove', docId) as Promise<KbDoc[]>,
+  search: (query: string, topK?: number) =>
+    ipcRenderer.invoke('kb:search', query, topK) as Promise<KbHit[]>
 })

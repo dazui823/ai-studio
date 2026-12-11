@@ -3,7 +3,7 @@ out/
 release/
 dist/
 *.log
-db/*.json
+db/
 db-backup-*/
 media/
 media-backup-*/
