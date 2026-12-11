@@ -31,9 +31,10 @@ function applyEvent(state: UpdaterState, evt: UpdateEvent): UpdaterState {
 }
 
 export default function SettingsPanel() {
-  const { config, load, setKey: saveKey, saveChatModel } = useConfigStore()
+  const { config, load, setKey: saveKey, saveChatModel, saveVisionModel } = useConfigStore()
   const [key, setKey] = useState('')
   const [chatModel, setChatModel] = useState('')
+  const [visionModel, setVisionModel] = useState('')
   const [version, setVersion] = useState('')
   const [updater, setUpdater] = useState<UpdaterState>({ status: 'idle' })
 
@@ -52,6 +53,13 @@ export default function SettingsPanel() {
 
   const saveModelHandler = async () => {
     await saveChatModel(chatModel.trim())
+  }
+
+  const saveVisionModelHandler = async () => {
+    const value = visionModel.trim()
+    if (!value) return
+    await saveVisionModel(value)
+    setVisionModel('')
   }
 
   const handleCheck = async () => {
@@ -82,6 +90,17 @@ export default function SettingsPanel() {
         />
         <button className="btn" onClick={saveModelHandler}>
           保存对话模型
+        </button>
+
+        <div className="plan-row">视觉模型（带图对话用，纯文本模型看不懂图）：</div>
+        <input
+          className="input"
+          placeholder="视觉模型名"
+          value={visionModel || config?.visionModel || ''}
+          onChange={(e) => setVisionModel(e.target.value)}
+        />
+        <button className="btn" onClick={saveVisionModelHandler}>
+          保存视觉模型
         </button>
 
         <div className="plan-row">对话密钥（Bearer Token，与出图共用）：</div>

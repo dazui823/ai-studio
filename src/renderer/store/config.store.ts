@@ -6,6 +6,7 @@ interface ConfigState {
   load: () => Promise<void>
   setKey: (apiKey: string) => Promise<void>
   saveChatModel: (chatModel: string) => Promise<void>
+  saveVisionModel: (visionModel: string) => Promise<void>
   saveBallPos: (pos: FloatBallPos) => Promise<void>
 }
 
@@ -21,6 +22,10 @@ export const useConfigStore = create<ConfigState>((set) => ({
   },
   saveChatModel: async (chatModel) => {
     const config = await window.configApi.set({ chatModel })
+    set({ config })
+  },
+  saveVisionModel: async (visionModel) => {
+    const config = await window.configApi.set({ visionModel })
     set({ config })
   },
   saveBallPos: async (pos) => {

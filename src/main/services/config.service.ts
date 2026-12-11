@@ -14,6 +14,8 @@ export interface AppConfig {
   baseUrl: string
   model: string
   chatModel: string
+  /** 带图对话用的视觉模型，纯文本模型看不懂图。 */
+  visionModel: string
   floatBall: FloatBallPos
 }
 
@@ -22,6 +24,7 @@ const DEFAULT_CONFIG: AppConfig = {
   baseUrl: 'https://api.siliconflow.cn',
   model: 'Kwai-Kolors/Kolors',
   chatModel: 'Qwen/Qwen2.5-7B-Instruct',
+  visionModel: 'Qwen/Qwen3-VL-8B-Instruct',
   floatBall: { x: null, y: null }
 }
 

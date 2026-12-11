@@ -259,7 +259,7 @@ export async function resolveImageDataUrl(file: string): Promise<string> {
   const abs = join(resolveMediaDir(), file)
   if (!existsSync(abs)) return ''
   const buf = await fs.readFile(abs)
-  const ext = file.endsWith('.png') ? 'png' : 'jpeg'
+  const ext = file.endsWith('.png') ? 'png' : file.endsWith('.webp') ? 'webp' : 'jpeg'
   return `data:image/${ext};base64,${buf.toString('base64')}`
 }
 

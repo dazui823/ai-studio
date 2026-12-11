@@ -23,8 +23,8 @@ contextBridge.exposeInMainWorld('dbApi', {
 })
 
 contextBridge.exposeInMainWorld('chatApi', {
-  start: (projectId: string, text: string) =>
-    ipcRenderer.invoke('chat:start', projectId, text),
+  start: (projectId: string, text: string, images?: string[]) =>
+    ipcRenderer.invoke('chat:start', projectId, text, images),
   cancel: (projectId: string) => ipcRenderer.invoke('chat:cancel', projectId),
   history: (projectId: string) =>
     ipcRenderer.invoke('chat:history', projectId) as Promise<import('../main/services/chat.service').ChatRecord[]>,
