@@ -147,6 +147,44 @@ export async function writeLedger(data: LedgerData): Promise<void> {
   await fs.writeFile(file, JSON.stringify(data, null, 2), 'utf-8')
 }
 
+/**
+ * 录入页草稿（3.1-M3 补）
+ * 目的只有一个：忘了点保存、或者直接关窗口／断电，填的东西还在。
+ * 存在 db/entry-draft.json，跟账本分开，草稿永远不参与计算。
+ */
+export interface EntryDraft {
+  month: string
+  savedAt: string
+  rows: Array<Record<string, string>>
+}
+
+async function draftPath(): Promise<string> {
+  const dir = resolveDbDir()
+  await fs.mkdir(dir, { recursive: true })
+  return join(dir, 'entry-draft.json')
+}
+
+export async function saveEntryDraft(draft: EntryDraft): Promise<void> {
+  const file = await draftPath()
+  await fs.writeFile(file, JSON.stringify(draft), 'utf-8')
+}
+
+export async function loadEntryDraft(): Promise<EntryDraft | null> {
+  const file = await draftPath()
+  if (!existsSync(file)) return null
+  try {
+    const raw = await fs.readFile(file, 'utf-8')
+    return JSON.parse(raw) as EntryDraft
+  } catch {
+    return null
+  }
+}
+
+export async function clearEntryDraft(): Promise<void> {
+  const file = await draftPath()
+  if (existsSync(file)) await fs.unlink(file)
+}
+
 /** 汇总，供页面顶部与后续看板使用。 */
 export interface LedgerSummary {
   salesDays: number
@@ -270,6 +308,91 @@ export async function resetLedger(): Promise<void> {
   await writeLedger({ ...EMPTY_LEDGER })
 }
 
+/** 录入台提交的一行：只带要改的字段，没带的保持原值 */
+export interface SalesInput {
+  date: string
+  dining?: number
+  lodging?: number
+  banquet?: number
+  discount?: number
+  hospitality?: number
+  feeOther?: number
+  inflow?: Money3
+  outflow?: Money3
+  balance?: Money3
+}
+
+/** 批量按日期 upsert 销售记录，一天一条。返回实际写入天数。 */
+export async function upsertSalesBatch(items: SalesInput[]): Promise<number> {
+  const data = await readLedger()
+  const pick = (v: number | undefined, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? round2(v) : fallback
+  let saved = 0
+
+  for (const it of items) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date)) continue
+    const idx = data.sales.findIndex((s) => s.date === it.date)
+    const base: SalesDay =
+      idx >= 0
+        ? data.sales[idx]
+        : {
+            id: `s-${it.date}`,
+            date: it.date,
+            dining: 0,
+            lodging: 0,
+            banquet: 0,
+            discount: 0,
+            hospitality: 0,
+            feeOther: 0,
+            inflow: { wechat: 0, alipay: 0, cash: 0 },
+            outflow: { wechat: 0, alipay: 0, cash: 0 },
+            balance: { wechat: 0, alipay: 0, cash: 0 },
+            source: '手输',
+            updatedAt: 0
+          }
+    const row: SalesDay = {
+      ...base,
+      dining: pick(it.dining, base.dining),
+      lodging: pick(it.lodging, base.lodging),
+      banquet: pick(it.banquet, base.banquet),
+      discount: pick(it.discount, base.discount),
+      hospitality: pick(it.hospitality, base.hospitality),
+      feeOther: pick(it.feeOther, base.feeOther),
+      inflow: it.inflow
+        ? {
+            wechat: pick(it.inflow.wechat, base.inflow.wechat),
+            alipay: pick(it.inflow.alipay, base.inflow.alipay),
+            cash: pick(it.inflow.cash, base.inflow.cash)
+          }
+        : base.inflow,
+      outflow: it.outflow
+        ? {
+            wechat: pick(it.outflow.wechat, base.outflow.wechat),
+            alipay: pick(it.outflow.alipay, base.outflow.alipay),
+            cash: pick(it.outflow.cash, base.outflow.cash)
+          }
+        : base.outflow,
+      balance: it.balance
+        ? {
+            wechat: pick(it.balance.wechat, base.balance.wechat),
+            alipay: pick(it.balance.alipay, base.balance.alipay),
+            cash: pick(it.balance.cash, base.balance.cash)
+          }
+        : base.balance,
+      source: '手输',
+      updatedAt: Date.now()
+    }
+    if (idx >= 0) data.sales[idx] = row
+    else data.sales.push(row)
+    saved++
+  }
+
+  data.sales.sort((a, b) => a.date.localeCompare(b.date))
+  await writeLedger(data)
+  void logInfo('ledger', `saveSales ${saved} 天`)
+  return saved
+}
+
 export function registerLedgerIpc(): void {
   ipcMain.handle('ledger:get', () => readLedger())
   ipcMain.handle('ledger:summary', async () => summarize(await readLedger()))
@@ -283,6 +406,14 @@ export function registerLedgerIpc(): void {
     )
     return d
   })
+  ipcMain.handle('ledger:saveSales', async (_e, items: SalesInput[]) => {
+    const list = Array.isArray(items) ? items : []
+    const saved = await upsertSalesBatch(list)
+    return { saved, dates: list.map((i) => i.date) }
+  })
+  ipcMain.handle('ledger:draft:save', (_e, draft: EntryDraft) => saveEntryDraft(draft))
+  ipcMain.handle('ledger:draft:load', () => loadEntryDraft())
+  ipcMain.handle('ledger:draft:clear', () => clearEntryDraft())
 }
 
 /* ---------------------------- 首页看板（3.1-M2） ---------------------------- */

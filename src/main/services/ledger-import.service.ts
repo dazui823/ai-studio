@@ -12,6 +12,7 @@ import {
   type SalesDay
 } from './ledger.service'
 import { logInfo } from './logger.service'
+import { saveWritebackConfig } from './ledger-writeback.service'
 
 /**
  * Excel 导入（3.1-M1）
@@ -425,6 +426,8 @@ async function runImport(kind: ImportKind, filePath: string): Promise<ImportRepo
     report.sales = r.sales.length
     report.warnings.push(...r.warnings)
     await applyPatch({ sales: r.sales })
+    // 记住这个文件，以后录入台保存时直接同步回这张表
+    await saveWritebackConfig({ incomeFile: filePath })
   } else if (kind === 'expense') {
     const r = parseExpense(wb)
     report.purchases = r.purchases.length

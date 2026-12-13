@@ -1562,3 +1562,543 @@ body {
   font-size: 12px;
   line-height: 1.7;
 }
+
+/* ===================== 每日录入（3.1-M3） ===================== */
+.ent-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ent-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ent-head h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.ent-sub {
+  margin: 0;
+  color: #86909c;
+  font-size: 13px;
+}
+
+.ent-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ent-month {
+  font-weight: 600;
+  font-size: 15px;
+  min-width: 74px;
+  text-align: center;
+}
+
+.ent-wb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  background: #f7f8fa;
+}
+
+.ent-wb-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.ent-dot.on {
+  background: #00b42a;
+}
+
+.ent-dot.off {
+  background: #c9cdd4;
+}
+
+.ent-wb-path {
+  color: #86909c;
+  font-size: 12px;
+  margin-top: 3px;
+  word-break: break-all;
+}
+
+.ent-wb-right {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ent-table-wrap {
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  overflow: auto;
+  max-height: 520px;
+}
+
+.ent-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ent-table thead th {
+  position: sticky;
+  top: 0;
+  background: #f7f8fa;
+  font-weight: 600;
+  color: #4e5969;
+  padding: 9px 8px;
+  border-bottom: 1px solid #e5e6eb;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ent-table tbody td {
+  border-bottom: 1px solid #f2f3f5;
+  padding: 3px 6px;
+}
+
+.ent-table tbody tr.filled {
+  background: #f6ffed;
+}
+
+.ent-date {
+  white-space: nowrap;
+  color: #4e5969;
+  padding-left: 10px !important;
+}
+
+.ent-date em {
+  font-style: normal;
+  color: #86909c;
+  font-size: 12px;
+}
+
+.ent-table input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 7px;
+  font-size: 13px;
+  background: transparent;
+  color: #1d2129;
+  outline: none;
+}
+
+.ent-table input:hover {
+  border-color: #e5e6eb;
+  background: #ffffff;
+}
+
+.ent-table input:focus {
+  border-color: #165dff;
+  background: #ffffff;
+}
+
+.ent-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ent-count {
+  color: #86909c;
+  font-size: 13px;
+}
+
+.ent-msg {
+  font-size: 13px;
+  color: #165dff;
+  background: #f2f6ff;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.ent-note {
+  font-size: 12px;
+  color: #86909c;
+  word-break: break-all;
+}
+
+/* 录入表表头：两行分组头，去 sticky 防止两行重叠 */
+.ent-table thead th {
+  position: static;
+  text-align: center;
+  padding: 7px 6px;
+  font-size: 12.5px;
+}
+
+.ent-table thead tr:first-child th {
+  border-bottom: 1px solid #e5e6eb;
+  color: #1d2129;
+  font-weight: 600;
+}
+
+.ent-table {
+  min-width: 100%;
+}
+
+.ent-table th,
+.ent-table td {
+  min-width: 66px;
+}
+
+.ent-table tr.filled td {
+  background: #f6ffed;
+}
+
+.ent-table tr.filled .ent-date {
+  background: #f6ffed;
+}
+
+/* 录入表：余额对不上的格子 + 预警条 */
+.ent-table input.bad {
+  border-color: #f53f3f;
+  background: #fff1f0;
+  color: #a8071a;
+}
+
+.ent-warn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-left: 3px solid #ff7d00;
+  background: #fff7e8;
+  color: #b26000;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+/* ===== 录入表网格化（覆盖前段，让每列都有线） ===== */
+.ent-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ent-table thead th,
+.ent-table tbody td {
+  border-right: 1px solid #eef0f3;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.ent-table thead tr:first-child th {
+  background: #f2f4f8;
+  color: #1d2129;
+  border-bottom: 1px solid #d8dce3;
+}
+
+.ent-table thead tr:first-child th + th {
+  border-left: 2px solid #d2d8e1;
+}
+
+.ent-table thead th:last-child,
+.ent-table tbody td:last-child {
+  border-right: none;
+}
+
+.ent-table thead th:first-child,
+.ent-table tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #ffffff;
+  border-right: 1px solid #d8dce3;
+}
+
+.ent-table thead th:first-child {
+  z-index: 3;
+  background: #f2f4f8;
+}
+
+.ent-table tbody tr:nth-child(even) td {
+  background: #fbfcfd;
+}
+
+.ent-table tbody tr:nth-child(even) td:first-child {
+  background: #fbfcfd;
+}
+
+.ent-table tbody tr.filled td {
+  background: #f3fbf0;
+}
+
+.ent-table tbody tr.filled td:first-child {
+  background: #f3fbf0;
+}
+
+.ent-table tbody tr:hover td,
+.ent-table tbody tr:hover td:first-child {
+  background: #ebf3ff;
+}
+
+/* ===== 录入表：表头两行都钉住 + 列宽 + 数字右对齐 ===== */
+.ent-table thead tr:first-child th {
+  top: 0;
+  height: 32px;
+  padding: 6px 8px;
+}
+
+.ent-table thead tr:nth-child(2) th {
+  top: 32px;
+}
+
+.ent-table thead th {
+  min-width: 76px;
+}
+
+.ent-table tbody td input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 草稿恢复横幅 ===== */
+.ent-draft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #ffd666;
+  background: #fffbe6;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #874d00;
+}
+
+.ent-draft strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+.ent-draft span {
+  color: #ad6800;
+}
+
+.ent-draft-acts {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.ent-draftat {
+  font-style: normal;
+  color: #86909c;
+}
+
+/* ===== 弹窗 ===== */
+.ent-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+}
+
+.ent-dialog {
+  width: 500px;
+  max-width: calc(100vw - 48px);
+  max-height: 72vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.2);
+}
+
+.ent-dialog h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: #1d2129;
+}
+
+.ent-dialog.error h3 {
+  color: #cb2634;
+}
+
+.ent-dialog.warn h3 {
+  color: #d25f00;
+}
+
+.ent-dialog ul {
+  margin: 0;
+  padding-left: 18px;
+  overflow: auto;
+  color: #4e5969;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.ent-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* ===== 录入表：按内容撑列宽，别把数字挤断 ===== */
+.ent-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.ent-table thead th {
+  min-width: 80px;
+}
+
+.ent-table thead tr:first-child th:first-child,
+.ent-table tbody td:first-child {
+  min-width: 90px;
+}
+
+.ent-table thead tr:nth-child(2) th {
+  top: 33px;
+}
+
+/* ===== 修正：表头真的钉住（层叠）+ 列宽收窄 ===== */
+.ent-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 1140px;
+}
+
+.ent-table.compact {
+  min-width: 740px;
+}
+
+.ent-table thead th {
+  z-index: 3;
+  min-width: 0;
+  height: 30px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+
+.ent-table thead tr:first-child th {
+  z-index: 4;
+}
+
+.ent-table thead th:first-child {
+  z-index: 5;
+}
+
+.ent-table thead tr:nth-child(2) th {
+  top: 29px;
+}
+
+.ent-table thead tr:first-child th:first-child,
+.ent-table tbody td:first-child {
+  width: 92px;
+  min-width: 92px;
+  max-width: 92px;
+}
+
+.ent-table tbody td:first-child {
+  z-index: 2;
+}
+
+.ent-table tbody td input {
+  padding: 4px 6px;
+  font-size: 12.5px;
+}
+
+/* ===== 修正：去掉 rowSpan 后，两行表头各自钉住 + 内容居中 ===== */
+.ent-table thead th {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.ent-table thead tr:nth-child(2) th {
+  top: 30px;
+}
+
+.ent-table thead th:first-child {
+  left: 0;
+}
+
+.ent-table tbody td input {
+  text-align: center;
+}
+
+.ent-table tbody td.ent-date {
+  text-align: center;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* ===== 表头改成独立吸顶层（最稳的做法，跟列宽无关） ===== */
+.ent-stick-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: #ffffff;
+  width: max-content;
+  min-width: 100%;
+}
+
+.ent-table.ent-head-only {
+  border-bottom: none;
+}
+
+.ent-table.ent-head-only thead th {
+  top: auto;
+}
+
+.ent-table.ent-head-only thead tr:first-child th {
+  border-bottom: 1px solid #d8dce3;
+}
+
+.ent-table.ent-head-only thead tr:nth-child(2) th {
+  border-bottom: 1px solid #d8dce3;
+  height: 30px;
+}
+
+/* 修：吸顶层宽度不能被 max-content 和 100% 互相卡死 */
+.ent-stick-head {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.ent-table.ent-head-only {
+  width: 100%;
+  min-width: 1140px;
+}
+
+.ent-table.ent-head-only.compact {
+  min-width: 740px;
+}
+
+.ent-table.ent-head-only thead th {
+  display: table-cell;
+  visibility: visible;
+  opacity: 1;
+}

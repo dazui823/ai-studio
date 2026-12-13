@@ -10,11 +10,17 @@ import type { RecordItem, RecordSource } from '../../main/services/record.servic
 import type { AssetItem } from '../../main/services/asset.service'
 import type {
   DashboardData,
+  EntryDraft,
   LedgerData,
   LedgerSummary,
-  PayableRow
+  PayableRow,
+  SalesInput
 } from '../../main/services/ledger.service'
 import type { ImportKind, ImportReport } from '../../main/services/ledger-import.service'
+import type {
+  WritebackConfig,
+  WritebackResult
+} from '../../main/services/ledger-writeback.service'
 
 declare global {
   interface Window {
@@ -115,6 +121,14 @@ declare global {
       reset: () => Promise<void>
       dashboard: () => Promise<DashboardData>
       import: (kind: ImportKind) => Promise<ImportReport | { canceled: true }>
+      saveSales: (items: SalesInput[]) => Promise<{ saved: number; dates: string[] }>
+      writebackConfig: () => Promise<WritebackConfig>
+      pickWritebackFile: () => Promise<WritebackConfig | { canceled: true }>
+      setWriteback: (patch: Partial<WritebackConfig>) => Promise<WritebackConfig>
+      runWriteback: (dates?: string[]) => Promise<WritebackResult>
+      saveDraft: (draft: EntryDraft) => Promise<void>
+      loadDraft: () => Promise<EntryDraft | null>
+      clearDraft: () => Promise<void>
     }
   }
 }

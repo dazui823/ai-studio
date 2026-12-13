@@ -10,11 +10,17 @@ import type { RecordItem, RecordSource } from '../main/services/record.service'
 import type { AssetItem } from '../main/services/asset.service'
 import type {
   DashboardData,
+  EntryDraft,
   LedgerData,
   LedgerSummary,
-  PayableRow
+  PayableRow,
+  SalesInput
 } from '../main/services/ledger.service'
 import type { ImportKind, ImportReport } from '../main/services/ledger-import.service'
+import type {
+  WritebackConfig,
+  WritebackResult
+} from '../main/services/ledger-writeback.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -162,5 +168,18 @@ contextBridge.exposeInMainWorld('ledgerApi', {
   reset: () => ipcRenderer.invoke('ledger:reset') as Promise<void>,
   dashboard: () => ipcRenderer.invoke('ledger:dashboard') as Promise<DashboardData>,
   import: (kind: ImportKind) =>
-    ipcRenderer.invoke('ledger:import', kind) as Promise<ImportReport | { canceled: true }>
+    ipcRenderer.invoke('ledger:import', kind) as Promise<ImportReport | { canceled: true }>,
+  saveSales: (items: SalesInput[]) =>
+    ipcRenderer.invoke('ledger:saveSales', items) as Promise<{ saved: number; dates: string[] }>,
+  writebackConfig: () => ipcRenderer.invoke('ledger:writeback:config') as Promise<WritebackConfig>,
+  pickWritebackFile: () =>
+    ipcRenderer.invoke('ledger:writeback:pick') as Promise<WritebackConfig | { canceled: true }>,
+  setWriteback: (patch: Partial<WritebackConfig>) =>
+    ipcRenderer.invoke('ledger:writeback:set', patch) as Promise<WritebackConfig>,
+  runWriteback: (dates?: string[]) =>
+    ipcRenderer.invoke('ledger:writeback:run', dates) as Promise<WritebackResult>,
+  saveDraft: (draft: EntryDraft) =>
+    ipcRenderer.invoke('ledger:draft:save', draft) as Promise<void>,
+  loadDraft: () => ipcRenderer.invoke('ledger:draft:load') as Promise<EntryDraft | null>,
+  clearDraft: () => ipcRenderer.invoke('ledger:draft:clear') as Promise<void>
 })
