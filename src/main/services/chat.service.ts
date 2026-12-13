@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readConfig } from './config.service'
 import { resolveDbDir, resolveMediaDir } from './paths'
+import { searchKnowledge } from './knowledge.service'
 
 export interface ChatMessage {
   id: string
@@ -57,6 +58,36 @@ const MAX_CONTEXT_MESSAGES = 20
 const MAX_IMAGES = 4
 /** 单张图片 data URL 长度上限（约 6MB 原图，再大体验会卡）。 */
 const MAX_IMAGE_DATA_URL = 8 * 1024 * 1024
+/** 知识库注入：最多带几段。 */
+const KB_TOP_K = 3
+/** 知识库注入：拼进上下文的总字数上限。 */
+const KB_MAX_CHARS = 1800
+
+/**
+ * 按用户问题检索知识库，拼成一段参考资料。
+ * 没命中返回空串，对话就完全不受影响。
+ */
+async function buildKbContext(query: string): Promise<string> {
+  try {
+    const hits = await searchKnowledge(query, KB_TOP_K)
+    if (hits.length === 0) return ''
+    let body = ''
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i]
+      const block = `【${i + 1}】《${h.docTitle}》\n${h.text}\n\n`
+      if (body.length + block.length > KB_MAX_CHARS) break
+      body += block
+    }
+    if (!body.trim()) return ''
+    return (
+      '下面是用户知识库里检索到的相关内容，回答时优先参考；' +
+      '如果这些内容和问题无关就直接忽略，不要编造。\n\n' +
+      body.trim()
+    )
+  } catch {
+    return ''
+  }
+}
 
 let msgCounter = 0
 const nextMsgId = () => `msg-${Date.now()}-${msgCounter++}`
@@ -189,6 +220,12 @@ async function handleStart(
   })
   const model = hasImages ? cfg.visionModel : cfg.chatModel
 
+  // 知识库检索：只对文字问题做，命中了才注入
+  const kbText = userText ? await buildKbContext(userText) : ''
+  const messages: Array<{ role: string; content: string | ChatContentPart[] }> = kbText
+    ? [{ role: 'system', content: kbText }, ...context]
+    : context
+
   // 无 key：本地回声兜底，不连上游。
   if (!cfg.apiKey.trim()) {
     const replyId = nextMsgId()
@@ -228,7 +265,7 @@ async function handleStart(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${cfg.apiKey}`
       },
-      body: JSON.stringify({ model, messages: context, stream: true }),
+      body: JSON.stringify({ model, messages, stream: true }),
       signal: controller.signal
     })
 
