@@ -48,6 +48,8 @@ export default function RecordPanel() {
   const startedAtRef = useRef(0)
   const timerRef = useRef<number | null>(null)
   const hasAudioRef = useRef(false)
+  /** 只在第一次拿到设备列表时自动选麦克风，之后尊重用户的手动选择。 */
+  const autoMicRef = useRef(false)
 
   const refresh = async () => {
     setItems(await window.recordApi.list())
@@ -56,7 +58,14 @@ export default function RecordPanel() {
   const refreshMics = async () => {
     try {
       const devices = await navigator.mediaDevices.enumerateDevices()
-      setMics(devices.filter((d) => d.kind === 'audioinput'))
+      const inputs = devices.filter((d) => d.kind === 'audioinput')
+      setMics(inputs)
+      // 首次拿到设备时默认选第一个麦克风：默认「不录」很容易录出无声素材
+      const first = inputs.find((d) => d.deviceId)
+      if (!autoMicRef.current && first) {
+        autoMicRef.current = true
+        setMicId(first.deviceId)
+      }
     } catch {
       // 拿不到设备列表就只保留“不录麦克风”
     }
