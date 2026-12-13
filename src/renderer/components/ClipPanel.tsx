@@ -87,7 +87,7 @@ export default function ClipPanel() {
   const [coverSrc, setCoverSrc] = useState('')
   const [coverTitle, setCoverTitle] = useState('')
   const [coverBusy, setCoverBusy] = useState(false)
-  const [vMode, setVMode] = useState<'crop' | 'pad'>('pad')
+  const [vMode, setVMode] = useState<'blur' | 'pad' | 'crop'>('blur')
   const [vBusy, setVBusy] = useState(false)
   const [subtitle, setSubtitle] = useState<{
     srt: string
@@ -525,7 +525,8 @@ export default function ClipPanel() {
                     disabled={vBusy}
                     onChange={(e) => setVMode(e.target.value as 'crop' | 'pad')}
                   >
-                    <option value="pad">完整画面 · 上下黑边（录屏推荐）</option>
+                    <option value="blur">模糊背景（推荐）</option>
+                    <option value="pad">完整画面 · 上下黑边</option>
                     <option value="crop">满屏裁切（会切掉两侧）</option>
                   </select>
                   <button

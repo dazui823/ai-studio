@@ -93,7 +93,7 @@ declare global {
       save: (dataUrl: string, suggestedName: string) => Promise<string>
     }
     exportApi: {
-      vertical: (recordId: string, mode: 'crop' | 'pad') => Promise<string>
+      vertical: (recordId: string, mode: 'blur' | 'pad' | 'crop') => Promise<string>
     }
   }
 }

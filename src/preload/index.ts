@@ -137,6 +137,6 @@ contextBridge.exposeInMainWorld('coverApi', {
 })
 
 contextBridge.exposeInMainWorld('exportApi', {
-  vertical: (recordId: string, mode: 'crop' | 'pad') =>
+  vertical: (recordId: string, mode: 'blur' | 'pad' | 'crop') =>
     ipcRenderer.invoke('export:vertical', recordId, mode) as Promise<string>
 })

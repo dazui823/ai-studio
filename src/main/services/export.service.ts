@@ -11,12 +11,17 @@ function tail(stderr: string): string {
   return lines.slice(-2).join(' | ')
 }
 
-/** crop：铺满 9:16 裁掉两侧；pad：完整画面 + 上下黑边。 */
-export type VerticalMode = 'crop' | 'pad'
+/** blur：原画面居中、上下用同一帧放大模糊填满（短视频常用）；pad：纯黑边；crop：裁掉两侧铺满。 */
+export type VerticalMode = 'blur' | 'pad' | 'crop'
 
 const FILTERS: Record<VerticalMode, string> = {
-  crop: 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1',
-  pad: 'scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,setsar=1'
+  blur:
+    '[0:v]split=2[b0][f0];' +
+    '[b0]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:3[bg];' +
+    '[f0]scale=1080:1920:force_original_aspect_ratio=decrease[fg];' +
+    '[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v]',
+  pad: '[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,setsar=1[v]',
+  crop: '[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1[v]'
 }
 
 /** 抖音上传规格：H.264 / 1080x1920 / 30fps / AAC，faststart 便于边下边播。 */
@@ -47,8 +52,12 @@ export async function exportVertical(recordId: string, mode: VerticalMode): Prom
     '-y',
     '-i',
     input,
-    '-vf',
+    '-filter_complex',
     FILTERS[mode],
+    '-map',
+    '[v]',
+    '-map',
+    '0:a?',
     '-r',
     '30',
     '-c:v',
