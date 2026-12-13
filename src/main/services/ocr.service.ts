@@ -1,13 +1,54 @@
 import { promises as fs } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { app } from 'electron'
 
 /**
  * 这两个包都是纯 ESM，而主进程产物是 CJS。
  * 用 new Function 包一层，避免打包器把 import() 改写成 require()。
  */
 const dynamicImport = new Function('s', 'return import(s)') as (s: string) => Promise<any>
+
+/**
+ * OCR 模型路径必须自己给。
+ * 库默认用 import.meta.url 推路径，进了 asar 会拼成
+ * app.asar.unpacked\resources\app.asar\... 这种双重路径，读不到文件。
+ */
+interface OcrModels {
+  detectionPath: string
+  recognitionPath: string
+  dictionaryPath: string
+}
+
+function resolveOcrModels(): OcrModels | null {
+  const det = 'ch_PP-OCRv4_det_infer.onnx'
+  const rec = 'ch_PP-OCRv4_rec_infer.onnx'
+  const dict = 'ppocr_keys_v1.txt'
+
+  const dirs: string[] = []
+  // 打包后：模型被 asarUnpack 到 app.asar.unpacked 下，走物理路径最稳
+  if (app.isPackaged) {
+    dirs.push(join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', '@gutenye', 'ocr-models', 'assets'))
+  }
+  // 兜底：从当前文件位置往上找 node_modules（开发期就是这条）
+  dirs.push(join(process.cwd(), 'node_modules', '@gutenye', 'ocr-models', 'assets'))
+  dirs.push(
+    join(__dirname, '..', '..', '..', 'node_modules', '@gutenye', 'ocr-models', 'assets')
+  )
+
+  for (const dir of dirs) {
+    if (existsSync(join(dir, det)) && existsSync(join(dir, rec)) && existsSync(join(dir, dict))) {
+      return {
+        detectionPath: join(dir, det),
+        recognitionPath: join(dir, rec),
+        dictionaryPath: join(dir, dict)
+      }
+    }
+  }
+  return null
+}
 
 /** OCR 模型加载要 0.6 秒左右，做成单例复用。 */
 let ocrPromise: Promise<any> | null = null
@@ -16,7 +57,8 @@ async function getOcr(): Promise<any> {
   if (!ocrPromise) {
     ocrPromise = (async () => {
       const mod = await dynamicImport('@gutenye/ocr-node')
-      return mod.default.create()
+      const models = resolveOcrModels()
+      return mod.default.create(models ? { models } : {})
     })()
   }
   return ocrPromise

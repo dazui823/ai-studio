@@ -13,9 +13,11 @@ npm run dev
 
 ## 阶段路线
 
-P0 起窗口 → P1 状态/项目页 → P2 数据安全 → P4 对话通道 → P5-A 策划方案 → P5-B 封面图 → P8 悬浮助手 → P9 便携打包 → 完善①~⑬ → 2.0 交付工程化
+P0 起窗口 → P1 状态/项目页 → P2 数据安全 → P4 对话通道 → P5-A 策划方案 → P5-B 封面图 → P8 悬浮助手 → P9 便携打包 → 完善①~⑬ → 2.0 交付工程化 → 3.0 能直接发出去
 
-2.0 待做：知识库。录制、剪辑台已完成；代码签名暂挂起（见下节）；自动更新 N3 已完成。
+2.0 已完成：录制、剪辑台、知识库、自动更新；代码签名定为不买（见下节）。
+
+3.0 已完成（1.3.0）：字幕、封面截帧、竖屏导出、本地扫描件 OCR、引用溯源、素材打通、崩溃恢复。
 
 ### 阶段状态
 
@@ -64,6 +66,25 @@ P0 起窗口 → P1 状态/项目页 → P2 数据安全 → P4 对话通道 →
 - B2-2 `5288bd8`：PDF / DOCX 导入。主进程用 `pdf-parse@2.4.5`（新 API：`new PDFParse({data})` → `getText()`）和 `mammoth@1.13.1` 抽正文，前端二进制走 `arrayBuffer()` 上传（限 20MB）。**只支持有文字层的文件**，扫描版 PDF 会明确提示「抽不到文字，需要 OCR，暂不支持」
 - 设置页（`16b7f97`，计划外新增）：新增「拉取可用模型列表」，对话 / 视觉 / 出图三处改为可输入的下拉候选；出图模型从只读改为可编辑保存
 
+### 3.0 阶段（从能剪到能发）
+
+成片能力：
+
+- S1 自动字幕：`subtitle.service` 先用 ffmpeg `probeMedia` 判有无音轨（无音轨直接抛 `ASR_NO_AUDIO`，不再让用户对着 `Invalid argument` 猜），再抽 16k 单声道音频送硅基流动 `/v1/audio/transcriptions`（`FunAudioLLM/SenseVoiceSmall`，免费，限额 1 小时 / 50MB）。返回只有纯文本无时间戳，所以本地按中文标点切句（不足 6 字并入上句），再按字数占比分配时间轴（单句最短 1 秒）
+- S2 封面截帧：ffmpeg `-ss` 抽一帧转 base64 data URL（绕开 canvas 跨域污染），前端叠底部黑色渐变 + 白色标题（最多 3 行），预览 540×960、导出 1080×1920
+- S3 竖屏导出：三种模式 blur（默认，原片缩小居中 + 同帧模糊放大做背景）/ pad（黑边）/ crop（裁两侧）；`libx264 -crf 21 + faststart`，有音轨才挂 `-c:a aac -b:a 128k`
+
+知识库补全：
+
+- K1 本地扫描件 OCR：`@gutenye/ocr-node`（PP-OCRv4 ONNX + onnxruntime-node + sharp），PDF 用 `mupdf`（WASM）渲染。有文字层（>20 字）直接取文本，否则逐页渲染后 OCR。全程不出本机
+- K2 引用溯源：检索命中的切片带编号注入，模型句末标 `【n】`，回答下方列「参考来源」可展开原文。**程序层数字核验**：回答里 ≥10 的数字若在原文和问题里都找不到，挂 `unverified` 橙色警告，不靠提示词自觉
+- K3 素材打通：导出成片与封面自动复制一份到 `media/archive/` 并登记（避免删了原文件留下死链）；素材库统一列出 视频（原片/裁剪片/拼接片）+ 归档产物 + AI 生成图，可内嵌播放、系统打开、删除
+
+工程收尾：
+
+- E1 打包与签名：版本 1.3.0，`asarUnpack` 解出 mupdf / @gutenye / onnxruntime-node / sharp / @img（原生模块和 WASM 在 asar 里加载不了）。见下节「代码签名」
+- E2 崩溃恢复：启动写 `db/.running`、`before-quit` 删；下次启动发现残留就提示「上次没有正常退出」；渲染进程崩溃 60 秒内最多自动重载 3 次；`child-process-gone` 记日志。默认只在打包版生效，开发期用 `AI_STUDIO_CRASH_DETECT=1` 打开
+
 ### 对话增强（1.2.2）
 
 - 对话可挂文件：txt / md / csv / json / log / pdf / docx，正文随消息发给模型（单条最多 3 个，单文件 20MB，超 12000 字截断）
@@ -76,6 +97,7 @@ P0 起窗口 → P1 状态/项目页 → P2 数据安全 → P4 对话通道 →
 - 1.2.0：阶段三整体（知识库 + 对话检索 + PDF/DOCX 导入 + 模型选择），安装包 166.3MB（+19MB 来自 pdf-parse / mammoth）
 - 1.2.1：**作废**。打包时跳过了 `npm run build`，`out/renderer` 还是旧产物，装进去是 1.1.0 时代的前端界面
 - 1.2.2：补完整构建后重发，安装包 166.9MB，含上面「对话增强」全部内容
+- 1.3.0：3.0 阶段整体（字幕 / 封面 / 竖屏导出 / 扫描件 OCR / 引用溯源 / 素材打通 / 崩溃恢复）。安装包 255.8MB、便携版 230.5MB（+88MB 来自本地 OCR：onnxruntime + PP-OCRv4 模型 + mupdf WASM）
 
 ### 发版注意（踩过的坑）
 
@@ -83,6 +105,9 @@ P0 起窗口 → P1 状态/项目页 → P2 数据安全 → P4 对话通道 →
 2. `electron-builder --publish always` 在本机网络下经常上传中断，失败后 Release 里可能只有 blockmap。手工补传时用 .NET `HttpClient` 流式上传（本机没有 `curl.exe`）。
 3. 手工补传后要自己生成 `latest.yml`（sha512 用 `Get-FileHash -Algorithm SHA512` 转 Base64，size 用字节数），否则自动更新读不到新版本。
 4. 打包前先杀掉 `release\win-unpacked` 下的进程，否则 EBUSY。
+5. **原生模块和 WASM 必须写进 `asarUnpack`**。主进程是 CJS，但 mupdf 和 @gutenye 系列是 ESM，加载 `.wasm` / `.onnx` / `.node` 时 asar 的虚拟文件层会坏事。当前解出五个目录：`mupdf`、`@gutenye`、`onnxruntime-node`、`sharp`、`@img`。漏一个就是启动能起来、一用功能就报 `ENOENT`。
+6. **OCR 模型路径必须显式传，不能靠库自己猜**。`@gutenye/ocr-models/node.js` 用 `import.meta.url` 推模型路径，进了 asar 会拼成 `app.asar.unpacked\resources\app.asar\node_modules\...` 这种双重路径，onnxruntime 直接 `Load model from ... failed. File doesn't exist`。`ocr.service.ts` 的 `resolveOcrModels()` 现在自己拼路径（打包期走 `process.resourcesPath/app.asar.unpacked/...`，开发期走 `node_modules/...`），再把 `detectionPath` / `recognitionPath` / `dictionaryPath` 显式交给 `create()`。
+7. **只验证打包配置时用 `npx electron-builder --win dir`**，几十秒出 `release\win-unpacked`，不用等 6 分钟压 setup 和 portable。
 
 ## ffmpeg（剪辑功能依赖）
 
@@ -109,11 +134,13 @@ resources/ffmpeg/ffmpeg.exe
 - `p5a-baseline`：P5-A 策划方案基线
 - `p5b-baseline`：P5-B 封面图基线（真接口未验，假服务器模拟通过）
 
-## 代码签名（暂挂起）
+## 代码签名（已决策：暂不买证书）
 
-- **现状**：本机无代码签名证书（`.pfx` / `.p12`），打包日志为 `signing is skipped`。自用不受影响；分发给他人首次运行可能弹 SmartScreen「未知发布者」提示，点「仍要运行」即可。
-- **证书到位后接入**：证书与密码不写进 `package.json`，改走环境变量，重新 `npm run pack` 时 electron-builder 自动读取签名：
-  - `CSC_LINK`：代码签名证书路径（`.pfx` / `.p12`）或证书 base64
+- **结论（1.3.0 定）**：不买证书，只修打包配置。OV 证书 2000~4000 元/年、EV 4000+ 元/年，对自用和熟人间分发不划算。打包日志里仍是 `no code signing certificate configured, signing is skipped`，这是预期行为，不是配置错误。
+- **不签名的实际影响**：别人从网上下载 exe 首次运行会弹 SmartScreen「Windows 已保护你的电脑」；点「更多信息」→「仍要运行」即可正常安装。本机自己打的包、或通过 U 盘/微信传的文件通常不触发。
+- **自签证书没用**：自签只在本机信任，换台电脑照样弹窗，还得教对方装根证书，不值。所以不做。
+- **以后想签了怎么接**：证书与密码**不写进 `package.json`**，走环境变量，`npm run pack` 时 electron-builder 自动读取：
+  - `CSC_LINK`：证书路径（`.pfx` / `.p12`）或证书 base64
   - `CSC_KEY_PASSWORD`：证书密码
 - **验签**：右键 exe → 属性 →「数字签名」标签；或 PowerShell 执行 `Get-AuthenticodeSignature <exe 路径>`，`Status` 为 `Valid` 即签名有效。
 
