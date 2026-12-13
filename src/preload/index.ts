@@ -45,7 +45,8 @@ contextBridge.exposeInMainWorld('planApi', {
 
 contextBridge.exposeInMainWorld('configApi', {
   get: () => ipcRenderer.invoke('config:get') as Promise<AppConfig>,
-  set: (patch: Partial<AppConfig>) => ipcRenderer.invoke('config:set', patch) as Promise<AppConfig>
+  set: (patch: Partial<AppConfig>) => ipcRenderer.invoke('config:set', patch) as Promise<AppConfig>,
+  models: () => ipcRenderer.invoke('config:models') as Promise<string[]>
 })
 
 contextBridge.exposeInMainWorld('appApi', {

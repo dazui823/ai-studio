@@ -29,6 +29,7 @@ declare global {
     configApi: {
       get: () => Promise<AppConfig>
       set: (patch: Partial<AppConfig>) => Promise<AppConfig>
+      models: () => Promise<string[]>
     }
     appApi: {
       reportError: (scope: string, err: unknown) => Promise<unknown>

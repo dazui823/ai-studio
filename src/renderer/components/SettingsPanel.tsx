@@ -30,13 +30,48 @@ function applyEvent(state: UpdaterState, evt: UpdateEvent): UpdaterState {
   }
 }
 
+/** 把内部错误码剥掉，只给用户看人话。 */
+function cleanError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e)
+  return raw
+    .replace(/^Error invoking remote method '[^']*':\s*/, '')
+    .replace(/^Error:\s*/, '')
+    .replace(/^CONFIG_[A-Z]+:/, '')
+}
+
+/** 从全量模型里筛出各用途的候选。datalist 只是建议，写错了仍能保存。 */
+function pickCandidates(models: string[], kind: 'chat' | 'vision' | 'image'): string[] {
+  if (kind === 'vision') {
+    return models.filter((m) => /vl|vision/i.test(m))
+  }
+  if (kind === 'image') {
+    return models.filter((m) => /kolors|flux|dall-?e|stable-?diffusion|seedream|sd3|imagen/i.test(m))
+  }
+  return models.filter(
+    (m) => !/embedding|reranker/i.test(m) && !/vl|vision/i.test(m) && !/kolors|flux|dall-?e|stable-?diffusion|seedream/i.test(m)
+  )
+}
+
 export default function SettingsPanel() {
-  const { config, load, setKey: saveKey, saveChatModel, saveVisionModel } = useConfigStore()
+  const {
+    config,
+    load,
+    setKey: saveKey,
+    saveChatModel,
+    saveVisionModel,
+    saveImageModel
+  } = useConfigStore()
   const [key, setKey] = useState('')
   const [chatModel, setChatModel] = useState('')
   const [visionModel, setVisionModel] = useState('')
+  const [imageModel, setImageModel] = useState('')
   const [version, setVersion] = useState('')
   const [updater, setUpdater] = useState<UpdaterState>({ status: 'idle' })
+
+  const [models, setModels] = useState<string[]>([])
+  const [modelsBusy, setModelsBusy] = useState(false)
+  const [modelsMsg, setModelsMsg] = useState('')
+  const [modelsErr, setModelsErr] = useState('')
 
   useEffect(() => {
     void load()
@@ -62,6 +97,32 @@ export default function SettingsPanel() {
     setVisionModel('')
   }
 
+  const saveImageModelHandler = async () => {
+    const value = imageModel.trim()
+    if (!value) return
+    await saveImageModel(value)
+    setImageModel('')
+  }
+
+  const fetchModels = async () => {
+    setModelsBusy(true)
+    setModelsMsg('')
+    setModelsErr('')
+    try {
+      const list = await window.configApi.models()
+      setModels(list)
+      setModelsMsg(`拉到 ${list.length} 个可用模型，输入框里可以直接选`)
+    } catch (e) {
+      setModelsErr(cleanError(e))
+    } finally {
+      setModelsBusy(false)
+    }
+  }
+
+  const chatList = pickCandidates(models, 'chat')
+  const visionList = pickCandidates(models, 'vision')
+  const imageList = pickCandidates(models, 'image')
+
   const handleCheck = async () => {
     await window.updaterApi.check()
   }
@@ -79,15 +140,26 @@ export default function SettingsPanel() {
       <div className="panel">
         <h2>模型设置</h2>
         <div className="plan-row">接口地址：{config?.baseUrl}</div>
-        <div className="plan-row">出图模型：{config?.model}</div>
 
-        <div className="plan-row">对话模型：</div>
+        <button className="btn btn-ghost" type="button" onClick={() => void fetchModels()} disabled={modelsBusy}>
+          {modelsBusy ? '正在拉取…' : '拉取可用模型列表'}
+        </button>
+        {modelsMsg && <div className="kb-msg">{modelsMsg}</div>}
+        {modelsErr && <div className="kb-err">{modelsErr}</div>}
+
+        <div className="plan-row">对话模型（纯文本对话用）：</div>
         <input
           className="input"
-          placeholder="对话模型名"
+          placeholder="对话模型名，例如 Qwen/Qwen3-8B"
+          list="dl-chat-model"
           value={chatModel}
           onChange={(e) => setChatModel(e.target.value)}
         />
+        <datalist id="dl-chat-model">
+          {chatList.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
         <button className="btn" onClick={saveModelHandler}>
           保存对话模型
         </button>
@@ -95,12 +167,35 @@ export default function SettingsPanel() {
         <div className="plan-row">视觉模型（带图对话用，纯文本模型看不懂图）：</div>
         <input
           className="input"
-          placeholder="视觉模型名"
+          placeholder="视觉模型名，例如 Qwen/Qwen3-VL-8B-Instruct"
+          list="dl-vision-model"
           value={visionModel || config?.visionModel || ''}
           onChange={(e) => setVisionModel(e.target.value)}
         />
+        <datalist id="dl-vision-model">
+          {visionList.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
         <button className="btn" onClick={saveVisionModelHandler}>
           保存视觉模型
+        </button>
+
+        <div className="plan-row">出图模型（生成封面图用）：</div>
+        <input
+          className="input"
+          placeholder="出图模型名，例如 Kwai-Kolors/Kolors"
+          list="dl-image-model"
+          value={imageModel || config?.model || ''}
+          onChange={(e) => setImageModel(e.target.value)}
+        />
+        <datalist id="dl-image-model">
+          {imageList.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+        <button className="btn" onClick={saveImageModelHandler}>
+          保存出图模型
         </button>
 
         <div className="plan-row">对话密钥（Bearer Token，与出图共用）：</div>

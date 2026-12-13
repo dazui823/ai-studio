@@ -71,7 +71,31 @@ export async function writeConfig(patch: Partial<AppConfig>): Promise<AppConfig>
   return next
 }
 
+/** 拉取上游可用模型列表，供设置页选择，避免手输写错名字。 */
+export async function listRemoteModels(): Promise<string[]> {
+  const cfg = await readConfig()
+  if (!cfg.apiKey.trim()) throw new Error('CONFIG_NO_KEY:先保存密钥，才能拉取模型列表')
+
+  let res: Response
+  try {
+    res = await fetch(`${cfg.baseUrl.replace(/\/+$/, '')}/v1/models`, {
+      headers: { Authorization: `Bearer ${cfg.apiKey}` }
+    })
+  } catch {
+    throw new Error('CONFIG_NETWORK:连不上接口，检查网络或接口地址')
+  }
+  if (res.status === 401) throw new Error('CONFIG_AUTH:密钥无效（HTTP 401）')
+  if (!res.ok) throw new Error(`CONFIG_UPSTREAM:拉取模型列表失败（HTTP ${res.status}）`)
+
+  const body = (await res.json()) as { data?: Array<{ id?: string }> }
+  return (body.data ?? [])
+    .map((m) => String(m.id ?? ''))
+    .filter((id) => id.length > 0)
+    .sort()
+}
+
 export function registerConfigIpc(): void {
   ipcMain.handle('config:get', () => readConfig())
   ipcMain.handle('config:set', (_e, patch: Partial<AppConfig>) => writeConfig(patch))
+  ipcMain.handle('config:models', () => listRemoteModels())
 }
