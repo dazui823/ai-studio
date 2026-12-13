@@ -14,6 +14,11 @@ import type {
   LedgerData,
   LedgerSummary,
   PayableRow,
+  LoanInput,
+  LoanItem,
+  PurchaseAppend,
+  PurchaseInput,
+  PurchaseItem,
   SalesInput
 } from '../main/services/ledger.service'
 import type { ImportKind, ImportReport } from '../main/services/ledger-import.service'
@@ -39,15 +44,15 @@ contextBridge.exposeInMainWorld('dbApi', {
 })
 
 contextBridge.exposeInMainWorld('chatApi', {
-  start: (projectId: string, text: string, images?: string[]) =>
-    ipcRenderer.invoke('chat:start', projectId, text, images),
+  start: (projectId: string, text: string, images?: string[], scope?: string) =>
+    ipcRenderer.invoke('chat:start', projectId, text, images, scope),
   cancel: (projectId: string) => ipcRenderer.invoke('chat:cancel', projectId),
   history: (projectId: string) =>
     ipcRenderer.invoke('chat:history', projectId) as Promise<import('../main/services/chat.service').ChatRecord[]>,
   remove: (recordId: string) =>
     ipcRenderer.invoke('chat:remove', recordId) as Promise<{ status: string }>,
-  regen: (projectId: string) =>
-    ipcRenderer.invoke('chat:regen', projectId) as Promise<{ status: string }>,
+  regen: (projectId: string, scope?: string) =>
+    ipcRenderer.invoke('chat:regen', projectId, scope) as Promise<{ status: string }>,
   exportMd: (payload: { name: string; content: string }) =>
     ipcRenderer.invoke('chat:export', payload) as Promise<{ status: string; path?: string }>,
   star: (recordId: string, starred: boolean) =>
@@ -181,5 +186,17 @@ contextBridge.exposeInMainWorld('ledgerApi', {
   saveDraft: (draft: EntryDraft) =>
     ipcRenderer.invoke('ledger:draft:save', draft) as Promise<void>,
   loadDraft: () => ipcRenderer.invoke('ledger:draft:load') as Promise<EntryDraft | null>,
-  clearDraft: () => ipcRenderer.invoke('ledger:draft:clear') as Promise<void>
+  clearDraft: () => ipcRenderer.invoke('ledger:draft:clear') as Promise<void>,
+  savePurchase: (input: PurchaseInput) =>
+    ipcRenderer.invoke('ledger:purchase:save', input) as Promise<PurchaseItem>,
+  savePurchaseBatch: (inputs: PurchaseInput[]) =>
+    ipcRenderer.invoke('ledger:purchase:saveBatch', inputs) as Promise<PurchaseItem[]>,
+  deletePurchase: (id: string) =>
+    ipcRenderer.invoke('ledger:purchase:delete', id) as Promise<boolean>,
+  appendPurchases: (inputs: PurchaseAppend[]) =>
+    ipcRenderer.invoke('ledger:purchase:append', inputs) as Promise<PurchaseItem[]>,
+  saveLoan: (input: LoanInput) => ipcRenderer.invoke('ledger:loan:save', input) as Promise<LoanItem>,
+  deleteLoan: (id: string) => ipcRenderer.invoke('ledger:loan:delete', id) as Promise<boolean>,
+  suppliers: () => ipcRenderer.invoke('ledger:suppliers') as Promise<string[]>
 })
+

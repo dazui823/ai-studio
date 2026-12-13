@@ -14,6 +14,11 @@ import type {
   LedgerData,
   LedgerSummary,
   PayableRow,
+  LoanInput,
+  LoanItem,
+  PurchaseAppend,
+  PurchaseInput,
+  PurchaseItem,
   SalesInput
 } from '../../main/services/ledger.service'
 import type { ImportKind, ImportReport } from '../../main/services/ledger-import.service'
@@ -31,11 +36,11 @@ declare global {
       backup: () => Promise<string>
     }
     chatApi: {
-      start: (projectId: string, text: string, images?: string[]) => Promise<unknown>
+      start: (projectId: string, text: string, images?: string[], scope?: string) => Promise<unknown>
       cancel: (projectId: string) => Promise<unknown>
       history: (projectId: string) => Promise<ChatRecord[]>
       remove: (recordId: string) => Promise<{ status: string }>
-      regen: (projectId: string) => Promise<{ status: string }>
+      regen: (projectId: string, scope?: string) => Promise<{ status: string }>
       exportMd: (payload: { name: string; content: string }) => Promise<{ status: string; path?: string }>
       star: (recordId: string, starred: boolean) => Promise<{ status: string }>
       onEvent: (cb: (payload: ChatEvent) => void) => () => void
@@ -129,6 +134,13 @@ declare global {
       saveDraft: (draft: EntryDraft) => Promise<void>
       loadDraft: () => Promise<EntryDraft | null>
       clearDraft: () => Promise<void>
+      savePurchase: (input: PurchaseInput) => Promise<PurchaseItem>
+      savePurchaseBatch: (inputs: PurchaseInput[]) => Promise<PurchaseItem[]>
+      deletePurchase: (id: string) => Promise<boolean>
+      appendPurchases: (inputs: PurchaseAppend[]) => Promise<PurchaseItem[]>
+      saveLoan: (input: LoanInput) => Promise<LoanItem>
+      deleteLoan: (id: string) => Promise<boolean>
+      suppliers: () => Promise<string[]>
     }
   }
 }

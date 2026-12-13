@@ -10,11 +10,11 @@ interface ChatState {
   projectId: string | null
   subscribe: () => void
   loadHistory: (projectId: string) => Promise<void>
-  send: (projectId: string, text: string, images?: string[]) => Promise<void>
+  send: (projectId: string, text: string, images?: string[], scope?: string) => Promise<void>
   cancel: (projectId: string) => void
   appendNotice: (text: string) => void
   removeMessage: (id: string) => Promise<void>
-  regenerate: (projectId: string) => Promise<void>
+  regenerate: (projectId: string, scope?: string) => Promise<void>
   starMessage: (id: string, starred: boolean) => Promise<void>
 }
 
@@ -70,7 +70,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     set({ projectId, messages })
   },
-  send: async (projectId, text, images) => {
+  send: async (projectId, text, images, scope) => {
     const imageList = images ?? []
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -81,7 +81,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ...(imageList.length > 0 ? { images: imageList } : {})
     }
     set((s) => ({ messages: [...s.messages, userMsg], sending: true, projectId }))
-    await window.chatApi.start(projectId, text, imageList)
+    await window.chatApi.start(projectId, text, imageList, scope)
   },
   cancel: (projectId) => {
     void window.chatApi.cancel(projectId)
@@ -102,7 +102,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (res?.status !== 'ok') return
     set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }))
   },
-  regenerate: async (projectId) => {
+  regenerate: async (projectId, scope) => {
     if (get().sending) return
     const msgs = get().messages
     let lastUserIdx = -1
@@ -119,7 +119,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     // 本地先砍掉这轮的回答，界面立刻回到「等待回答」的状态
     set({ messages: msgs.slice(0, lastUserIdx + 1), sending: true })
-    const res = await window.chatApi.regen(projectId)
+    const res = await window.chatApi.regen(projectId, scope)
     if (res?.status !== 'done' && res?.status !== 'cancelled') {
       set({ sending: false })
       if (res?.status === 'unsupported') get().appendNotice('带图片的那一轮暂不支持重答')

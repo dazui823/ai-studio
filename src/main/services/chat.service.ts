@@ -216,7 +216,8 @@ async function handleStart(
   event: IpcMainInvokeEvent,
   projectId: string,
   text: string,
-  imageList: string[] = []
+  imageList: string[] = [],
+  scope = ''
 ) {
   await restoreHistory(projectId)
   const session = ensureSession(projectId)
@@ -279,9 +280,12 @@ async function handleStart(
   const kb = userText ? await buildKbContext(userText) : { system: '', refs: [] as KbRef[] }
   const refs = kb.refs
   const refPatch = refs.length > 0 ? { refs } : {}
-  const messages: Array<{ role: string; content: string | ChatContentPart[] }> = kb.system
-    ? [{ role: 'system', content: kb.system }, ...context]
-    : context
+  /** 页面上下文（模块说明 + 当前数据摘要）放最前面，知识库命中接在后面。 */
+  const sysParts: string[] = []
+  if (typeof scope === 'string' && scope.trim()) sysParts.push(scope.trim())
+  if (kb.system) sysParts.push(kb.system)
+  const messages: Array<{ role: string; content: string | ChatContentPart[] }> =
+    sysParts.length > 0 ? [{ role: 'system', content: sysParts.join('\n\n') }, ...context] : context
 
   // 无 key：本地回声兜底，不连上游。
   if (!cfg.apiKey.trim()) {
@@ -537,7 +541,7 @@ export async function starChatRecord(
  * 重答最后一轮：删掉最后一个用户提问及其后的回答，用同一段文字重新请求。
  * 带图的轮次暂不支持（原问题文本会退化成「发送了 N 张图片」占位，重答没有意义）。
  */
-async function handleRegenerate(event: IpcMainInvokeEvent, projectId: string) {
+async function handleRegenerate(event: IpcMainInvokeEvent, projectId: string, scope = '') {
   const all = await readAllChatRecords()
   const mine = all.filter((r) => r.projectId === projectId)
   let lastUserIdx = -1
@@ -556,7 +560,7 @@ async function handleRegenerate(event: IpcMainInvokeEvent, projectId: string) {
   const session = ensureSession(projectId)
   session.history = []
 
-  return handleStart(event, projectId, lastUser.content, [])
+  return handleStart(event, projectId, lastUser.content, [], scope)
 }
 
 /** 把一条回答存成 .md，走系统保存对话框让用户自己选位置。 */
@@ -578,15 +582,19 @@ async function handleExportMessage(
 }
 
 export function registerChatIpc() {
-  ipcMain.handle('chat:start', (e, projectId: string, text: string, images?: string[]) =>
-    handleStart(e, projectId, text, images)
+  ipcMain.handle(
+    'chat:start',
+    (e, projectId: string, text: string, images?: string[], scope?: string) =>
+      handleStart(e, projectId, text, images, scope)
   )
   ipcMain.handle('chat:cancel', (_e, projectId: string) => handleCancel(_e, projectId))
   ipcMain.handle('chat:history', (_e, projectId: string) =>
     readAllChatRecords().then((all) => all.filter((r) => r.projectId === projectId))
   )
   ipcMain.handle('chat:remove', (_e, recordId: string) => removeChatRecord(recordId))
-  ipcMain.handle('chat:regen', (e, projectId: string) => handleRegenerate(e, projectId))
+  ipcMain.handle('chat:regen', (e, projectId: string, scope?: string) =>
+    handleRegenerate(e, projectId, scope)
+  )
   ipcMain.handle('chat:export', (e, payload: { name: string; content: string }) =>
     handleExportMessage(e, payload)
   )

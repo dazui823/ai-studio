@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import ProjectPage from '../components/ProjectPage'
 import ChatPanel from '../components/ChatPanel'
 import HomePage from '../components/HomePage'
@@ -9,33 +9,56 @@ import ClipPanel from '../components/ClipPanel'
 import SettingsPanel from '../components/SettingsPanel'
 import LedgerPanel from '../components/LedgerPanel'
 import EntryPanel from '../components/EntryPanel'
+import PurchasePanel from '../components/PurchasePanel'
+import EntryWorkspace from '../components/EntryWorkspace'
+import KindBook from '../components/KindBook'
+import LoanPanel from '../components/LoanPanel'
+import QuotePanel from '../components/QuotePanel'
+import RecipeBook from '../components/RecipeBook'
+import StockPanel from '../components/StockPanel'
 import FloatAssistant from '../components/FloatAssistant'
+import ModuleChat from '../components/ModuleChat'
 import { useProjectStore } from '../store/project.store'
 import { useUiStore, type ViewKey } from '../store/ui.store'
+import type { PayKind } from '../../main/services/ledger.service'
 
-function ChatView() {
-  const activeId = useProjectStore((s) => s.activeId)
-  if (!activeId) return <div className="placeholder">请先在「项目」页新建或选择一个项目。</div>
-  return <ChatPanel projectId={activeId} />
+const SUPPLIER_KINDS: PayKind[] = ['食材', '酒水', '餐具']
+const COST_KINDS: PayKind[] = ['消耗']
+const WAGE_KINDS: PayKind[] = ['工资']
+
+/** 上侧「对话」= 主对话，不绑项目，任何问题都在这儿问。 */
+const MAIN_SCOPE =
+  '这是软件的主对话，不绑定任何具体页面。用户可能问经营、账本、内容创作、软件用法各种事。' +
+  '需要具体账目数字时，让他到对应页面点右上角「问 AI」，那里的子对话能读到实时数据。'
+
+function MainChat() {
+  return <ChatPanel projectId="main" scope={MAIN_SCOPE} />
 }
 
+/** 左侧：经营账本这一摊 */
 const NAV: ViewKey[] = [
   '工作台',
   '录入',
   '账本',
-  '项目',
-  '素材库',
-  '录制',
-  '剪辑',
-  '知识库',
-  '对话',
-  '模型设置'
+  '供货商',
+  '供货商档案',
+  '消耗成本',
+  '薪酬',
+  '贷款',
+  '菜单/菜品库',
+  '食材报价表',
+  '库存报表',
+  '导入'
 ]
+
+/** 上侧：内容创作这一摊 */
+const TOP_NAV: ViewKey[] = ['项目', '素材库', '录制', '剪辑', '知识库', '对话', '模型设置']
 
 export default function App() {
   const view = useUiStore((s) => s.view)
   const setView = useUiStore((s) => s.setView)
   const init = useProjectStore((s) => s.init)
+  const [ask, setAsk] = useState(false)
 
   useEffect(() => {
     void init()
@@ -58,30 +81,88 @@ export default function App() {
         </nav>
       </aside>
       <main className="main">
-        {view === '工作台' ? (
-          <HomePage />
-        ) : view === '账本' ? (
-          <LedgerPanel />
-        ) : view === '录入' ? (
-          <EntryPanel />
-        ) : view === '项目' ? (
-          <ProjectPage />
-        ) : view === '素材库' ? (
-          <MaterialLibrary />
-        ) : view === '录制' ? (
-          <RecordPanel />
-        ) : view === '剪辑' ? (
-          <ClipPanel />
-        ) : view === '知识库' ? (
-          <KnowledgePanel />
-        ) : view === '对话' ? (
-          <ChatView />
-        ) : view === '模型设置' ? (
-          <SettingsPanel />
-        ) : (
-          <div className="placeholder">「{view}」模块在后续阶段接入。</div>
-        )}
+        <header className="topbar">
+          <nav className="topnav">
+            {TOP_NAV.map((item) => (
+              <div
+                key={item}
+                className={`topnav-item${item === view ? ' active' : ''}`}
+                onClick={() => setView(item)}
+              >
+                {item}
+              </div>
+            ))}
+          </nav>
+          {view !== '对话' && (
+            <button
+              className={`ask-btn${ask ? ' active' : ''}`}
+              onClick={() => setAsk((v) => !v)}
+              title="打开当前页面的专用子对话，AI 能看到这一页的数据"
+            >
+              问 AI · {view}
+            </button>
+          )}
+        </header>
+        <div className="main-body">
+          {view === '工作台' ? (
+            <HomePage />
+          ) : view === '录入' ? (
+            <EntryWorkspace />
+          ) : view === '账本' ? (
+            <EntryPanel />
+          ) : view === '供货商' ? (
+            <PurchasePanel />
+          ) : view === '供货商档案' ? (
+            <KindBook
+              title="供货商档案"
+              hint="只放进货类供货商（食材 / 酒水 / 餐具），消耗成本和工资已经分出去了。"
+              kinds={SUPPLIER_KINDS}
+              owe
+            />
+          ) : view === '消耗成本' ? (
+            <KindBook
+              title="消耗成本"
+              hint="电费、水费、房租、日杂这些，跟供货商进货分开算。"
+              kinds={COST_KINDS}
+              owe={false}
+            />
+          ) : view === '薪酬' ? (
+            <KindBook
+              title="薪酬"
+              hint="员工工资发放和欠薪，按人对账。"
+              kinds={WAGE_KINDS}
+              owe
+            />
+          ) : view === '贷款' ? (
+            <LoanPanel />
+          ) : view === '菜单/菜品库' ? (
+            <RecipeBook />
+          ) : view === '食材报价表' ? (
+            <QuotePanel />
+          ) : view === '库存报表' ? (
+            <StockPanel />
+          ) : view === '导入' ? (
+            <LedgerPanel />
+          ) : view === '项目' ? (
+            <ProjectPage />
+          ) : view === '素材库' ? (
+            <MaterialLibrary />
+          ) : view === '录制' ? (
+            <RecordPanel />
+          ) : view === '剪辑' ? (
+            <ClipPanel />
+          ) : view === '知识库' ? (
+            <KnowledgePanel />
+          ) : view === '对话' ? (
+            <MainChat />
+          ) : view === '模型设置' ? (
+            <SettingsPanel />
+          ) : (
+            <div className="placeholder">「{view}」模块在后续阶段接入。</div>
+          )}
+        </div>
       </main>
+      <ModuleChat view={view} open={ask} onClose={() => setAsk(false)} />
       <FloatAssistant />
     </div>
   )

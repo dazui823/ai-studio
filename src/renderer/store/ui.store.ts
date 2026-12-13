@@ -2,8 +2,17 @@ import { create } from 'zustand'
 
 export type ViewKey =
   | '工作台'
-  | '账本'
   | '录入'
+  | '账本'
+  | '供货商'
+  | '供货商档案'
+  | '消耗成本'
+  | '薪酬'
+  | '贷款'
+  | '菜单/菜品库'
+  | '食材报价表'
+  | '库存报表'
+  | '导入'
   | '项目'
   | '素材库'
   | '录制'
@@ -40,3 +49,4 @@ export function matchCommand(text: string): { view: ViewKey; label: string } | n
   }
   return null
 }
+

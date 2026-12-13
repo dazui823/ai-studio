@@ -5,6 +5,8 @@ import { useChatStore } from '../store/chat.store'
 
 interface ChatPanelProps {
   projectId: string
+  /** 当前所在页面的上下文（模块说明 + 数据摘要），只随请求发给模型，不进对话记录。 */
+  scope?: string
 }
 
 /** 单条消息最多带图数量，与主进程 MAX_IMAGES 保持一致。 */
@@ -52,7 +54,7 @@ function readAsDataUrl(file: File): Promise<string> {
   })
 }
 
-export default function ChatPanel({ projectId }: ChatPanelProps) {
+export default function ChatPanel({ projectId, scope }: ChatPanelProps) {
   const { messages, sending, subscribe, loadHistory, send, cancel, removeMessage, regenerate, starMessage } =
     useChatStore()
   const [text, setText] = useState('')
@@ -195,7 +197,7 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
     setFiles([])
     setQuote('')
     setHint('')
-    await send(projectId, payload, images)
+    await send(projectId, payload, images, scope)
   }
 
   const removeFile = (id: string) => {
@@ -336,7 +338,7 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
                       <button
                         type="button"
                         disabled={sending}
-                        onClick={() => void regenerate(projectId)}
+                        onClick={() => void regenerate(projectId, scope)}
                         title="用同一个问题让模型重新回答"
                       >
                         重答

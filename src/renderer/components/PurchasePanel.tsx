@@ -1,0 +1,429 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { OpeningBalance, PurchaseItem } from '../../main/services/ledger.service'
+import PurchaseDialog from './PurchaseDialog'
+
+const KINDS = ['食材', '酒水', '餐具'] as const
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function todayStr(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+}
+
+function money(n: number): string {
+  return n.toFixed(2)
+}
+
+function cell(n: number): string {
+  return Math.abs(n) < 0.005 ? '—' : money(n)
+}
+
+interface SupplierStat {
+  amount: number
+  settle: number
+  payable: number
+}
+
+export default function PurchasePanel() {
+  const [month, setMonth] = useState(todayStr().slice(0, 7))
+  const [items, setItems] = useState<PurchaseItem[]>([])
+  const [openings, setOpenings] = useState<OpeningBalance[]>([])
+  const [dlgOpen, setDlgOpen] = useState(false)
+  const [editing, setEditing] = useState<PurchaseItem | null>(null)
+  const [banner, setBanner] = useState('')
+  const [rankAll, setRankAll] = useState(false)
+  const [dialog, setDialog] = useState<{ title: string; lines: string[]; onOk?: () => void } | null>(
+    null
+  )
+
+  const load = async () => {
+    const data = await window.ledgerApi.get()
+    setItems(data.purchases)
+    setOpenings(data.openings)
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  /** 消耗成本、工资已经分到独立页面，这里只看进货类供货商 */
+  const scoped = useMemo(
+    () => items.filter((i) => (KINDS as readonly string[]).includes(i.kind)),
+    [items]
+  )
+
+  const monthItems = useMemo(
+    () =>
+      scoped
+        .filter((i) => i.date.startsWith(month))
+        .slice()
+        .sort((a, b) => (a.date === b.date ? b.updatedAt - a.updatedAt : b.date.localeCompare(a.date))),
+    [scoped, month]
+  )
+
+  const sums = useMemo(() => {
+    const amount = monthItems.reduce((s, i) => s + i.amount, 0)
+    const settle = monthItems.reduce((s, i) => s + i.settle, 0)
+    return { amount, settle, unpaid: amount - settle, count: monthItems.length }
+  }, [monthItems])
+
+  /** 全部月份累计：账上到底还欠多少、一共付了多少 */
+  const totals = useMemo(() => {
+    const amount = scoped.reduce((s, i) => s + i.amount, 0)
+    const settle = scoped.reduce((s, i) => s + i.settle, 0)
+    return { amount, settle, unpaid: amount - settle }
+  }, [scoped])
+
+  /** 每个供货商：当月进货、当月结算、应付未付（= 上月余欠 + 累计进货 − 累计结算） */
+  const supplierStat = useMemo(() => {
+    const map = new Map<string, SupplierStat>()
+    const ensure = (name: string): SupplierStat => {
+      const cur = map.get(name)
+      if (cur) return cur
+      const row: SupplierStat = { amount: 0, settle: 0, payable: 0 }
+      map.set(name, row)
+      return row
+    }
+
+    for (const i of scoped) {
+      const row = ensure(i.supplier)
+      row.payable += i.amount - i.settle
+      if (i.date.startsWith(month)) {
+        row.amount += i.amount
+        row.settle += i.settle
+      }
+    }
+    for (const o of openings) {
+      if (!(KINDS as readonly string[]).includes(o.kind)) continue
+      ensure(o.supplier).payable += o.amount
+    }
+    return map
+  }, [scoped, openings, month])
+
+  /** 每个供货商在明细表里的第一条（用来只显示一次当月合计） */
+  const firstRowOf = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const it of monthItems) {
+      if (!map.has(it.supplier)) map.set(it.supplier, it.id)
+    }
+    return map
+  }, [monthItems])
+
+  const bySupplier = useMemo(() => {
+    const map = new Map<string, { amount: number; settle: number; count: number }>()
+    for (const i of monthItems) {
+      const cur = map.get(i.supplier) ?? { amount: 0, settle: 0, count: 0 }
+      cur.amount += i.amount
+      cur.settle += i.settle
+      cur.count += 1
+      map.set(i.supplier, cur)
+    }
+    return Array.from(map.entries()).map(([name, v]) => ({ name, ...v }))
+  }, [monthItems])
+
+  const amountRank = useMemo(
+    () => bySupplier.slice().sort((a, b) => b.amount - a.amount).filter((s) => s.amount > 0),
+    [bySupplier]
+  )
+
+  const settleRank = useMemo(
+    () => bySupplier.slice().sort((a, b) => b.settle - a.settle).filter((s) => s.settle > 0),
+    [bySupplier]
+  )
+
+  const byKind = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const i of monthItems) map.set(i.kind, (map.get(i.kind) ?? 0) + i.amount)
+    return KINDS.map((k) => ({ kind: k, amount: map.get(k) ?? 0 })).filter((x) => x.amount !== 0)
+  }, [monthItems])
+
+  const shiftMonth = (delta: number) => {
+    const [y, m] = month.split('-').map(Number)
+    const d = new Date(y, m - 1 + delta, 1)
+    setMonth(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`)
+  }
+
+  const openNew = () => {
+    setEditing(null)
+    setDlgOpen(true)
+  }
+
+  const openEdit = (it: PurchaseItem) => {
+    setEditing(it)
+    setDlgOpen(true)
+  }
+
+  const removeRow = (it: PurchaseItem) => {
+    setDialog({
+      title: '删掉这笔？',
+      lines: [
+        `${it.date} · ${it.supplier} · ${it.kind} · 进货 ${money(it.amount)}`,
+        '删了就只能重新录一遍。'
+      ],
+      onOk: async () => {
+        await window.ledgerApi.deletePurchase(it.id)
+        await load()
+      }
+    })
+  }
+
+  const rankLimit = rankAll ? 999 : 8
+  const amountMax = amountRank[0]?.amount ?? 1
+  const settleMax = settleRank[0]?.settle ?? 1
+
+  return (
+    <div className="pur-page">
+      <div className="ent-head">
+        <div>
+          <h2>供货商</h2>
+          <p className="ent-sub">
+            这里看账、对账、改错。记进货和结算统一走右上角「＋ 记一笔」，录完这里自动更新。
+          </p>
+        </div>
+        <div className="ent-actions">
+          <button className="btn btn-ghost" onClick={() => shiftMonth(-1)}>
+            上月
+          </button>
+          <span className="ent-month">{month}</span>
+          <button className="btn btn-ghost" onClick={() => shiftMonth(1)}>
+            下月
+          </button>
+          <button className="btn btn-ghost" onClick={() => setMonth(todayStr().slice(0, 7))}>
+            回到本月
+          </button>
+          <button className="btn" onClick={openNew}>
+            ＋ 记一笔
+          </button>
+        </div>
+      </div>
+
+      {banner && (
+        <div className="book-banner">
+          <span>{banner}</span>
+          <button className="book-banner-x" onClick={() => setBanner('')}>
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div className="pur-stats">
+        <div className="pur-stat">
+          <span>本月进货</span>
+          <strong>{money(sums.amount)}</strong>
+          <em>{sums.count} 笔</em>
+        </div>
+        <div className="pur-stat">
+          <span>本月已结算</span>
+          <strong>{money(sums.settle)}</strong>
+          <em>{sums.amount ? `${((sums.settle / sums.amount) * 100).toFixed(0)}% 已付` : '—'}</em>
+        </div>
+        <div className="pur-stat">
+          <span>本月新增未结</span>
+          <strong className={sums.unpaid > 0 ? 'pur-owe' : ''}>{money(sums.unpaid)}</strong>
+          <em>进货 − 结算</em>
+        </div>
+        <div className="pur-stat">
+          <span>累计已付</span>
+          <strong>{money(totals.settle)}</strong>
+          <em>全部月份</em>
+        </div>
+        <div className="pur-stat">
+          <span>累计未结</span>
+          <strong className={totals.unpaid > 0 ? 'pur-owe' : ''}>{money(totals.unpaid)}</strong>
+          <em>不含上月余欠</em>
+        </div>
+        <div className="pur-stat pur-stat-kinds">
+          <span>本月品类构成</span>
+          <div className="pur-kinds">
+            {byKind.length === 0 && <em>本月还没记</em>}
+            {byKind.map((k) => (
+              <i key={k.kind}>
+                {k.kind} {money(k.amount)}
+              </i>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="rank-wrap">
+        <div className="rank-card">
+          <div className="rank-title">
+            本月进货总额榜
+            <span>{amountRank.length} 家</span>
+          </div>
+          {amountRank.length === 0 && <div className="rank-empty">本月还没进货</div>}
+          {amountRank.slice(0, rankLimit).map((s, i) => (
+            <div className="rank-row" key={s.name}>
+              <span className="rank-no">{i + 1}</span>
+              <span className="rank-name">{s.name}</span>
+              <div className="rank-bar">
+                <i style={{ width: `${Math.max(2, (s.amount / amountMax) * 100)}%` }} />
+              </div>
+              <b className="rank-val">{money(s.amount)}</b>
+            </div>
+          ))}
+        </div>
+
+        <div className="rank-card">
+          <div className="rank-title">
+            本月结算总额榜
+            <span>{settleRank.length} 家</span>
+          </div>
+          {settleRank.length === 0 && <div className="rank-empty">本月还没结算</div>}
+          {settleRank.slice(0, rankLimit).map((s, i) => (
+            <div className="rank-row" key={s.name}>
+              <span className="rank-no">{i + 1}</span>
+              <span className="rank-name">{s.name}</span>
+              <div className="rank-bar rank-bar-settle">
+                <i style={{ width: `${Math.max(2, (s.settle / settleMax) * 100)}%` }} />
+              </div>
+              <b className="rank-val">{money(s.settle)}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {(amountRank.length > 8 || settleRank.length > 8) && (
+        <button className="rank-more" onClick={() => setRankAll((v) => !v)}>
+          {rankAll ? '收起，只看前 8' : '看全部'}
+        </button>
+      )}
+
+      <div className="ent-table-wrap">
+        <div className="ent-stick-head">
+          <table className="ent-table pur-table">
+            <colgroup>
+              <col style={{ width: 92 }} />
+              <col style={{ width: 132 }} />
+              <col style={{ width: 76 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 104 }} />
+              <col style={{ width: 104 }} />
+              <col style={{ width: 110 }} />
+              <col />
+              <col style={{ width: 96 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>供货商</th>
+                <th>品类</th>
+                <th>进货</th>
+                <th>结算</th>
+                <th>未结</th>
+                <th>当月进货</th>
+                <th>当月结算</th>
+                <th>应付未付</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+        <table className="ent-table pur-table">
+          <colgroup>
+            <col style={{ width: 92 }} />
+            <col style={{ width: 132 }} />
+            <col style={{ width: 76 }} />
+            <col style={{ width: 100 }} />
+            <col style={{ width: 100 }} />
+            <col style={{ width: 100 }} />
+            <col style={{ width: 104 }} />
+            <col style={{ width: 104 }} />
+            <col style={{ width: 110 }} />
+            <col />
+            <col style={{ width: 96 }} />
+          </colgroup>
+          <tbody>
+            {monthItems.length === 0 && (
+              <tr>
+                <td colSpan={11} className="pur-empty">
+                  这个月还没记进货，点右上角「＋ 记一笔」
+                </td>
+              </tr>
+            )}
+            {monthItems.map((it) => {
+              const first = firstRowOf.get(it.supplier) === it.id
+              const stat = supplierStat.get(it.supplier)
+              return (
+                <tr key={it.id} className={editing?.id === it.id && dlgOpen ? 'pur-editing' : ''}>
+                  <td>{it.date.slice(5)}</td>
+                  <td className="pur-name">{it.supplier}</td>
+                  <td>
+                    <span className={`pur-tag pur-tag-${it.kind}`}>{it.kind}</span>
+                  </td>
+                  <td className="pur-num">{it.amount ? money(it.amount) : '—'}</td>
+                  <td className="pur-num">{it.settle ? money(it.settle) : '—'}</td>
+                  <td className="pur-num">{it.amount - it.settle > 0 ? money(it.amount - it.settle) : '—'}</td>
+                  <td className="pur-num pur-mstat">{first && stat ? cell(stat.amount) : ''}</td>
+                  <td className="pur-num pur-mstat">{first && stat ? cell(stat.settle) : ''}</td>
+                  <td className={`pur-num pur-mstat${first && stat && stat.payable > 0 ? ' pur-owe' : ''}`}>
+                    {first && stat ? cell(stat.payable) : ''}
+                  </td>
+                  <td className="pur-note">{it.note ?? ''}</td>
+                  <td className="pur-ops">
+                    <button className="pur-link" onClick={() => openEdit(it)}>
+                      改
+                    </button>
+                    <button className="pur-link pur-link-del" onClick={() => removeRow(it)}>
+                      删
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="book-note">
+        当月进货 / 当月结算 / 应付未付只显示在每个供货商的第一条上，其余行留空。
+        应付未付 = 上月余欠 + 累计进货 − 累计结算。
+      </div>
+
+      <PurchaseDialog
+        open={dlgOpen}
+        initial={editing}
+        month={month}
+        onClose={() => setDlgOpen(false)}
+        onSaved={(text) => {
+          setBanner(text)
+          void load()
+        }}
+      />
+
+      {dialog && (
+        <div className="ent-mask" onClick={() => setDialog(null)}>
+          <div className="ent-dialog warn" onClick={(e) => e.stopPropagation()}>
+            <h3>{dialog.title}</h3>
+            <ul>
+              {dialog.lines.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+            <div className="ent-dialog-foot">
+              <button className="btn btn-ghost" onClick={() => setDialog(null)}>
+                取消
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  const fn = dialog.onOk
+                  setDialog(null)
+                  if (fn) void fn()
+                }}
+              >
+                确定
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

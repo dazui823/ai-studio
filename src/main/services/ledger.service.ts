@@ -101,12 +101,25 @@ export interface RecipeItem {
   updatedAt: number
 }
 
+/** 贷款：借进来一笔、还出去一笔，分开放 */
+export interface LoanItem {
+  id: string
+  date: string
+  type: '借入' | '还款'
+  /** 出借方 / 收款方 */
+  lender: string
+  amount: number
+  note?: string
+  updatedAt: number
+}
+
 export interface LedgerData {
   sales: SalesDay[]
   purchases: PurchaseItem[]
   openings: OpeningBalance[]
   quotes: QuoteItem[]
   recipes: RecipeItem[]
+  loans: LoanItem[]
 }
 
 export const EMPTY_LEDGER: LedgerData = {
@@ -114,7 +127,8 @@ export const EMPTY_LEDGER: LedgerData = {
   purchases: [],
   openings: [],
   quotes: [],
-  recipes: []
+  recipes: [],
+  loans: []
 }
 
 async function ledgerPath(): Promise<string> {
@@ -134,7 +148,8 @@ export async function readLedger(): Promise<LedgerData> {
       purchases: data.purchases ?? [],
       openings: data.openings ?? [],
       quotes: data.quotes ?? [],
-      recipes: data.recipes ?? []
+      recipes: data.recipes ?? [],
+      loans: data.loans ?? []
     }
   } catch {
     // 文件坏了不静默清空：返回空但保留原文件，让下次写入前先被人看见
@@ -393,6 +408,202 @@ export async function upsertSalesBatch(items: SalesInput[]): Promise<number> {
   return saved
 }
 
+/* ------------------------- 进货录入（3.1-M3 第二块） ------------------------- */
+
+export interface PurchaseInput {
+  /** 有 id 就是改这笔，没有就是新增 */
+  id?: string
+  date: string
+  kind: PayKind
+  supplier: string
+  /** 进货入账金额（成本口径） */
+  amount?: number
+  /** 当日结算（应付口径） */
+  settle?: number
+  note?: string
+}
+
+/** 新增或修改一笔进货。返回落盘后的记录。 */
+export async function upsertPurchase(input: PurchaseInput): Promise<PurchaseItem> {
+  const [row] = await upsertPurchaseBatch([input])
+  return row
+}
+
+/** 批量新增/修改进货，一次落盘。解析一句话拆出多笔时用这个。 */
+export async function upsertPurchaseBatch(inputs: PurchaseInput[]): Promise<PurchaseItem[]> {
+  const data = await readLedger()
+  const pick = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? round2(v) : 0)
+  const out: PurchaseItem[] = []
+
+  for (const input of inputs) {
+    const idx = input.id ? data.purchases.findIndex((p) => p.id === input.id) : -1
+    const base: PurchaseItem =
+      idx >= 0
+        ? data.purchases[idx]
+        : {
+            id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            date: input.date,
+            kind: input.kind,
+            supplier: input.supplier,
+            amount: 0,
+            settle: 0,
+            source: '手输',
+            updatedAt: 0
+          }
+
+    const row: PurchaseItem = {
+      ...base,
+      date: input.date || base.date,
+      kind: input.kind || base.kind,
+      supplier: (input.supplier || base.supplier).trim(),
+      amount: pick(input.amount),
+      settle: pick(input.settle),
+      note: input.note ?? base.note,
+      source: '手输',
+      updatedAt: Date.now()
+    }
+
+    if (idx >= 0) data.purchases[idx] = row
+    else data.purchases.push(row)
+    out.push(row)
+  }
+
+  data.purchases.sort((a, b) => a.date.localeCompare(b.date))
+  await writeLedger(data)
+  void logInfo('ledger', `savePurchase ${out.length} 笔`)
+  return out
+}
+
+export async function deletePurchase(id: string): Promise<boolean> {
+  const data = await readLedger()
+  const before = data.purchases.length
+  data.purchases = data.purchases.filter((p) => p.id !== id)
+  if (data.purchases.length === before) return false
+  await writeLedger(data)
+  void logInfo('ledger', `deletePurchase ${id}`)
+  return true
+}
+
+/** 录入工作区里「支出 李强100」拆出来的追加笔：同一天同一供货商累加，不覆盖已有进货 */
+export interface PurchaseAppend {
+  date: string
+  kind: PayKind
+  supplier: string
+  amount?: number
+  settle?: number
+  note?: string
+}
+
+export async function appendPurchases(items: PurchaseAppend[]): Promise<PurchaseItem[]> {
+  const data = await readLedger()
+  const out: PurchaseItem[] = []
+  const pick = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? round2(v) : 0)
+
+  for (const it of items) {
+    const name = (it.supplier || '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date) || !name) continue
+    const addAmount = pick(it.amount)
+    const addSettle = pick(it.settle)
+    if (addAmount === 0 && addSettle === 0) continue
+
+    const idx = data.purchases.findIndex(
+      (p) => p.date === it.date && p.kind === it.kind && p.supplier === name
+    )
+    if (idx >= 0) {
+      const cur = data.purchases[idx]
+      data.purchases[idx] = {
+        ...cur,
+        amount: round2(cur.amount + addAmount),
+        settle: round2(cur.settle + addSettle),
+        note: it.note ? `${cur.note ?? ''}${cur.note ? '；' : ''}${it.note}` : cur.note,
+        updatedAt: Date.now()
+      }
+      out.push(data.purchases[idx])
+    } else {
+      const row: PurchaseItem = {
+        id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        date: it.date,
+        kind: it.kind,
+        supplier: name,
+        amount: addAmount,
+        settle: addSettle,
+        note: it.note,
+        source: '手输',
+        updatedAt: Date.now()
+      }
+      data.purchases.push(row)
+      out.push(row)
+    }
+  }
+
+  data.purchases.sort((a, b) => a.date.localeCompare(b.date))
+  await writeLedger(data)
+  void logInfo('ledger', `appendPurchase ${out.length} 笔`)
+  return out
+}
+
+/** 贷款一笔：借入或还款。手输为主，不参与营收口径。 */
+export interface LoanInput {
+  id?: string
+  date: string
+  type: '借入' | '还款'
+  lender: string
+  amount?: number
+  note?: string
+}
+
+export async function saveLoan(input: LoanInput): Promise<LoanItem> {
+  const data = await readLedger()
+  const idx = input.id ? data.loans.findIndex((l) => l.id === input.id) : -1
+  const base: LoanItem =
+    idx >= 0
+      ? data.loans[idx]
+      : {
+          id: `l-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          date: input.date,
+          type: input.type,
+          lender: input.lender.trim(),
+          amount: 0,
+          updatedAt: 0
+        }
+  const row: LoanItem = {
+    ...base,
+    date: input.date || base.date,
+    type: input.type || base.type,
+    lender: (input.lender || base.lender).trim(),
+    amount:
+      typeof input.amount === 'number' && Number.isFinite(input.amount)
+        ? round2(input.amount)
+        : base.amount,
+    note: input.note ?? base.note,
+    updatedAt: Date.now()
+  }
+  if (idx >= 0) data.loans[idx] = row
+  else data.loans.push(row)
+  data.loans.sort((a, b) => a.date.localeCompare(b.date))
+  await writeLedger(data)
+  void logInfo('ledger', `saveLoan ${row.type} ${row.lender} ${row.amount}`)
+  return row
+}
+
+export async function deleteLoan(id: string): Promise<boolean> {
+  const data = await readLedger()
+  const before = data.loans.length
+  data.loans = data.loans.filter((l) => l.id !== id)
+  if (data.loans.length === before) return false
+  await writeLedger(data)
+  return true
+}
+
+/** 手输的供货商名字集合，给下拉用（导入的也算，方便直接选） */
+export async function listSuppliers(): Promise<string[]> {
+  const data = await readLedger()
+  const set = new Set<string>()
+  data.purchases.forEach((p) => p.supplier && set.add(p.supplier))
+  data.openings.forEach((o) => o.supplier && set.add(o.supplier))
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-CN'))
+}
+
 export function registerLedgerIpc(): void {
   ipcMain.handle('ledger:get', () => readLedger())
   ipcMain.handle('ledger:summary', async () => summarize(await readLedger()))
@@ -414,6 +625,17 @@ export function registerLedgerIpc(): void {
   ipcMain.handle('ledger:draft:save', (_e, draft: EntryDraft) => saveEntryDraft(draft))
   ipcMain.handle('ledger:draft:load', () => loadEntryDraft())
   ipcMain.handle('ledger:draft:clear', () => clearEntryDraft())
+  ipcMain.handle('ledger:purchase:save', (_e, input: PurchaseInput) => upsertPurchase(input))
+  ipcMain.handle('ledger:purchase:saveBatch', (_e, inputs: PurchaseInput[]) =>
+    upsertPurchaseBatch(Array.isArray(inputs) ? inputs : [])
+  )
+  ipcMain.handle('ledger:purchase:delete', (_e, id: string) => deletePurchase(id))
+  ipcMain.handle('ledger:purchase:append', (_e, inputs: PurchaseAppend[]) =>
+    appendPurchases(Array.isArray(inputs) ? inputs : [])
+  )
+  ipcMain.handle('ledger:suppliers', () => listSuppliers())
+  ipcMain.handle('ledger:loan:save', (_e, input: LoanInput) => saveLoan(input))
+  ipcMain.handle('ledger:loan:delete', (_e, id: string) => deleteLoan(id))
 }
 
 /* ---------------------------- 首页看板（3.1-M2） ---------------------------- */

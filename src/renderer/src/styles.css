@@ -52,8 +52,52 @@ body {
 
 .main {
   flex: 1;
-  padding: 24px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.topbar {
+  flex: none;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e6eb;
+}
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.topnav-item {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #4e5969;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.topnav-item:hover {
+  background: #f2f3f5;
+}
+
+.topnav-item.active {
+  background: #e8f3ff;
+  color: #165dff;
+  font-weight: 600;
+}
+
+.main-body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding: 24px;
 }
 
 .placeholder {
@@ -2101,4 +2145,1268 @@ body {
   display: table-cell;
   visibility: visible;
   opacity: 1;
+}
+
+/* ===== 进货录入页（3.1-M3 第二块） ===== */
+.pur-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pur-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  padding: 14px 16px;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  background: #fcfcfd;
+}
+
+.pur-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #86909c;
+}
+
+.pur-field-wide {
+  min-width: 180px;
+  flex: 1;
+}
+
+.pur-field input,
+.pur-field select {
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid #e5e6eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1d2129;
+  font-size: 13px;
+  outline: none;
+}
+
+.pur-field input:focus,
+.pur-field select:focus {
+  border-color: #165dff;
+}
+
+.pur-field input[type='date'] {
+  min-width: 140px;
+}
+
+.pur-form-acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pur-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 1.4fr;
+  gap: 10px;
+}
+
+.pur-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.pur-stat > span {
+  font-size: 12px;
+  color: #86909c;
+}
+
+.pur-stat strong {
+  font-size: 20px;
+  color: #1d2129;
+  font-variant-numeric: tabular-nums;
+}
+
+.pur-stat .pur-owe {
+  color: #d25f00;
+}
+
+.pur-stat em {
+  font-style: normal;
+  font-size: 12px;
+  color: #a9aeb8;
+}
+
+.pur-stat-kinds {
+  justify-content: flex-start;
+}
+
+.pur-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 4px;
+}
+
+.pur-kinds i {
+  font-style: normal;
+  font-size: 12px;
+  color: #4e5969;
+  background: #f2f3f5;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pur-table thead th {
+  text-align: left;
+  padding-left: 10px;
+}
+
+.pur-table tbody td {
+  height: 34px;
+  color: #4e5969;
+  font-size: 13px;
+  padding: 0 4px 0 10px;
+}
+
+.pur-table tbody tr.pur-editing td {
+  background: #eef4ff;
+}
+
+.pur-name {
+  color: #1d2129;
+  font-weight: 500;
+}
+
+.pur-num {
+  text-align: right;
+  padding-right: 10px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.pur-note {
+  color: #86909c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pur-empty {
+  text-align: center;
+  color: #a9aeb8;
+  height: 70px !important;
+}
+
+.pur-ops {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pur-link {
+  border: none;
+  background: none;
+  color: #165dff;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.pur-link-del {
+  color: #cb2634;
+}
+
+.pur-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  background: #f2f3f5;
+  color: #4e5969;
+}
+
+.pur-tag-食材 {
+  background: #e8ffea;
+  color: #1a7f37;
+}
+
+.pur-tag-酒水 {
+  background: #e8f3ff;
+  color: #165dff;
+}
+
+.pur-tag-餐具 {
+  background: #fff7e8;
+  color: #b26000;
+}
+
+.pur-tag-消耗 {
+  background: #f5e8ff;
+  color: #7a3ecb;
+}
+
+.pur-tag-工资 {
+  background: #ffece8;
+  color: #cb2634;
+}
+
+.pur-sup {
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #ffffff;
+}
+
+.pur-sup-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d2129;
+  margin-bottom: 10px;
+}
+
+.pur-sup-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.pur-sup-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f7f8fa;
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.pur-sup-item strong {
+  color: #1d2129;
+  font-variant-numeric: tabular-nums;
+}
+
+.pur-sup-item em {
+  font-style: normal;
+  font-size: 11px;
+  color: #a9aeb8;
+}
+
+/* ===== 进货页：一句话记账 ===== */
+.pur-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid #d9e6ff;
+  border-radius: 10px;
+  background: #f5f9ff;
+}
+
+.pur-quick-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #165dff;
+}
+
+.pur-quick-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pur-quick-row input {
+  flex: 1;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #c9dcff;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 13px;
+  color: #1d2129;
+  outline: none;
+}
+
+.pur-quick-row input:focus {
+  border-color: #165dff;
+}
+
+.pur-quick-tip {
+  font-size: 12px;
+  color: #86909c;
+}
+
+.pur-quick-msg {
+  font-size: 12px;
+  color: #1a7f37;
+  background: #e8ffea;
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+/* 统计卡改成 6 栏 */
+.pur-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 1.3fr;
+}
+
+/* 改删改成方块按钮，好点 */
+.pur-ops {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+}
+
+.pur-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid #d9dcdf;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #4e5969;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pur-link:hover {
+  border-color: #165dff;
+  color: #165dff;
+  background: #f2f7ff;
+}
+
+.pur-link-del:hover {
+  border-color: #cb2634;
+  color: #cb2634;
+  background: #fff1f0;
+}
+
+/* ---------- 3.1 账本：明细清单 ---------- */
+
+.book-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.book-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.book-head h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.book-sub {
+  color: #86909c;
+  font-size: 13px;
+}
+
+.book-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.book-month {
+  padding: 8px 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.book-acts .btn {
+  align-self: auto;
+  padding: 8px 14px;
+}
+
+.book-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #b7eb8f;
+  background: #f6ffed;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #237804;
+  word-break: break-all;
+}
+
+.book-banner-x {
+  border: none;
+  background: transparent;
+  color: #237804;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0 2px;
+}
+
+.book-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.book-stat {
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.book-stat-num {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-stat-label {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #86909c;
+}
+
+.book-table-wrap {
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 56vh;
+}
+
+.book-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.book-table th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #f7f8fa;
+  text-align: center;
+  font-weight: 600;
+  color: #4e5969;
+  padding: 10px 8px;
+  border-bottom: 1px solid #e5e6eb;
+  white-space: nowrap;
+}
+
+.book-table td {
+  padding: 9px 8px;
+  text-align: center;
+  border-bottom: 1px solid #f2f3f5;
+  white-space: nowrap;
+}
+
+.book-table tbody tr:hover td {
+  background: #f7faff;
+}
+
+.book-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-table .strong {
+  font-weight: 600;
+  color: #1d2129;
+}
+
+.book-date {
+  color: #4e5969;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-neg {
+  color: #cb2634;
+}
+
+.book-empty {
+  color: #86909c;
+  padding: 28px 0;
+}
+
+.book-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #f7f8fa;
+  font-weight: 600;
+  border-top: 1px solid #e5e6eb;
+  border-bottom: none;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.book-op {
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid #e5e6eb;
+  border-radius: 6px;
+  background: #fff;
+  color: #4e5969;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.book-op:hover {
+  border-color: #165dff;
+  color: #165dff;
+  background: #f2f7ff;
+}
+
+.book-note {
+  font-size: 12px;
+  color: #86909c;
+  line-height: 1.7;
+}
+
+/* ---------- 3.1 记一笔（单日录入弹窗） ---------- */
+
+.sd-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  background: rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sd-box {
+  width: 660px;
+  max-width: 94vw;
+  max-height: 88vh;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sd-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 12px;
+  border-bottom: 1px solid #f2f3f5;
+}
+
+.sd-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.sd-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #86909c;
+}
+
+.sd-x {
+  border: none;
+  background: transparent;
+  color: #86909c;
+  font-size: 15px;
+  line-height: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sd-x:hover {
+  background: #f2f3f5;
+  color: #1d2129;
+}
+
+.sd-body {
+  padding: 16px 20px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sd-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sd-date {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.sd-date input {
+  padding: 8px 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.sd-revline {
+  font-size: 13px;
+  color: #86909c;
+  padding-bottom: 8px;
+}
+
+.sd-revline b {
+  margin-left: 8px;
+  font-size: 19px;
+  color: #1d2129;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-card {
+  border: 1px solid #f2f3f5;
+  border-radius: 10px;
+  padding: 12px 14px 14px;
+}
+
+.sd-card-title {
+  font-size: 12px;
+  color: #86909c;
+  margin-bottom: 10px;
+}
+
+.sd-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sd-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sd-f {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.sd-f input,
+.sd-flow-row input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-f input:focus,
+.sd-flow-row input:focus,
+.sd-date input:focus {
+  outline: none;
+  border-color: #165dff;
+}
+
+.sd-f input.bad,
+.sd-flow-row input.bad {
+  border-color: #f53f3f;
+  background: #fff7f7;
+}
+
+.sd-flow-head,
+.sd-flow-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr) 110px;
+  gap: 10px;
+  align-items: center;
+}
+
+.sd-flow-head {
+  font-size: 12px;
+  color: #86909c;
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+.sd-flow-row {
+  margin-bottom: 8px;
+}
+
+.sd-acc {
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.sd-flow-row b {
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-flow-note {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #a6abb3;
+}
+
+.sd-old {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff7e8;
+  color: #ad6800;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.sd-tip {
+  font-size: 13px;
+  color: #cb2634;
+}
+
+.sd-done {
+  padding: 10px 12px;
+  border: 1px solid #b7eb8f;
+  background: #f6ffed;
+  border-radius: 8px;
+  color: #237804;
+  font-size: 13px;
+  line-height: 1.65;
+  word-break: break-all;
+}
+
+.sd-span2 {
+  grid-column: span 2;
+}
+
+.sd-f select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  background: #fff;
+}
+
+/* ---------- 3.1 录入工作区 ---------- */
+
+.ew-page {
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ew-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.ew-head h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.ew-head .sd-row {
+  min-width: 320px;
+}
+
+.ew-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ew-acts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ew-acts .btn {
+  align-self: auto;
+}
+
+.ew-hint {
+  font-size: 12px;
+  color: #86909c;
+}
+
+/* ---------- 3.1 支出归口弹窗 ---------- */
+
+.ask-box {
+  width: 620px;
+}
+
+.ask-row {
+  border: 1px solid #f2f3f5;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.ask-name b {
+  font-size: 15px;
+  margin-right: 8px;
+}
+
+.ask-name span {
+  font-size: 12px;
+  color: #86909c;
+}
+
+.ask-opts {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ask-opt {
+  flex: 1;
+  padding: 7px 8px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #4e5969;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.ask-opt:hover {
+  border-color: #165dff;
+  color: #165dff;
+}
+
+.ask-opt.on {
+  border-color: #165dff;
+  background: #f2f7ff;
+  color: #165dff;
+  font-weight: 600;
+}
+
+/* ---------- 3.1 分类账（供货商档案 / 消耗成本 / 薪酬） ---------- */
+
+.kb-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.kb-owe {
+  color: #cb2634;
+  font-weight: 600;
+}
+
+.loan-in {
+  color: #0e8f4f;
+  background: #e8ffea;
+}
+
+.loan-out {
+  color: #ad6800;
+  background: #fff7e8;
+}
+
+/* ---------- 3.1 供货商排行与合计列 ---------- */
+
+.rank-wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.rank-card {
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+  padding: 14px 16px 6px;
+}
+
+.rank-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.rank-title span {
+  font-size: 12px;
+  font-weight: 400;
+  color: #86909c;
+}
+
+.rank-empty {
+  color: #a6abb3;
+  font-size: 13px;
+  padding: 6px 0 12px;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 18px 92px minmax(0, 1fr) 84px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 9px;
+}
+
+.rank-no {
+  font-size: 11px;
+  color: #a6abb3;
+  text-align: center;
+}
+
+.rank-name {
+  font-size: 13px;
+  color: #1d2129;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-bar {
+  height: 10px;
+  background: #f2f3f5;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.rank-bar i {
+  display: block;
+  height: 100%;
+  background: #165dff;
+  border-radius: 5px;
+}
+
+.rank-bar-settle i {
+  background: #00b42a;
+}
+
+.rank-val {
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-more {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #4e5969;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.rank-more:hover {
+  border-color: #165dff;
+  color: #165dff;
+}
+
+.pur-mstat {
+  background: #fafbfc;
+  color: #4e5969;
+}
+
+/* ---------- 3.1 食材报价表 / 菜品库 / 库存 ---------- */
+
+.qt-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.qt-search {
+  width: 220px;
+  padding: 8px 12px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.qt-search:focus {
+  border-color: #165dff;
+}
+
+.qt-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qt-cat {
+  padding: 6px 13px;
+  border: 1px solid #e5e6eb;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4e5969;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.qt-cat:hover {
+  border-color: #165dff;
+  color: #165dff;
+}
+
+.qt-cat.active {
+  background: #165dff;
+  border-color: #165dff;
+  color: #ffffff;
+}
+
+.qt-idx {
+  color: #a6abb3;
+  font-size: 12px;
+}
+
+.qt-na {
+  color: #86909c;
+}
+
+.empty-card {
+  max-width: 760px;
+  padding: 34px 32px 28px;
+  background: #ffffff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+}
+
+.empty-icon {
+  font-size: 26px;
+  margin-bottom: 10px;
+}
+
+.empty-card h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.empty-card p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.85;
+  color: #4e5969;
+}
+
+.empty-list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.95;
+  color: #4e5969;
+}
+
+.empty-list b {
+  color: #1d2129;
+}
+
+.empty-hint {
+  color: #86909c;
+}
+
+.empty-card code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f2f3f5;
+  font-size: 12px;
+}
+
+/* ---------- 3.1 每页子对话抽屉 ---------- */
+
+.ask-btn {
+  margin-left: auto;
+  flex: none;
+  max-width: 240px;
+  padding: 7px 14px;
+  border: 1px solid #165dff;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #165dff;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-btn:hover,
+.ask-btn.active {
+  background: #165dff;
+  color: #ffffff;
+}
+
+.mod-chat {
+  position: fixed;
+  top: 52px;
+  right: 0;
+  bottom: 0;
+  width: 420px;
+  max-width: 46vw;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-left: 1px solid #e5e6eb;
+  box-shadow: -8px 0 24px rgba(29, 33, 41, 0.08);
+  z-index: 1100;
+  transform: translateX(102%);
+  transition: transform 0.22s ease;
+  pointer-events: none;
+}
+
+.mod-chat.open {
+  transform: none;
+  pointer-events: auto;
+}
+
+.mod-chat-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid #e5e6eb;
+}
+
+.mod-chat-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mod-chat-title b {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-chat-title span {
+  font-size: 11px;
+  color: #86909c;
+}
+
+.mod-chat-x {
+  flex: none;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  color: #86909c;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mod-chat-x:hover {
+  color: #1d2129;
+}
+
+.mod-chat-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px 14px;
+}
+
+.mod-chat-loading {
+  padding: 22px 8px;
+  font-size: 13px;
+  color: #86909c;
+}
+
+.sd-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px 18px;
+  border-top: 1px solid #f2f3f5;
+}
+
+.sd-foot .btn {
+  align-self: auto;
+}
+
+/* ---------- 3.1 整月填写（备用入口） ---------- */
+
+.book-sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book-sheet {
+  width: 96vw;
+  height: 92vh;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.book-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #f2f3f5;
+}
+
+.book-sheet-hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: #86909c;
+}
+
+.book-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px;
 }
