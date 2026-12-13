@@ -18,7 +18,7 @@ interface FfmpegResult {
   stderr: string
 }
 
-function runFfmpeg(bin: string, argv: string[]): Promise<FfmpegResult> {
+export function runFfmpeg(bin: string, argv: string[]): Promise<FfmpegResult> {
   return new Promise<FfmpegResult>((resolve, reject) => {
     const child = spawn(bin, argv, { windowsHide: true })
     let stderr = ''

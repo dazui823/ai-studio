@@ -77,6 +77,17 @@ declare global {
       fix: (id: string) => Promise<RecordItem[]>
       concat: (ids: string[]) => Promise<RecordItem>
     }
+    subtitleApi: {
+      generate: (recordId: string) => Promise<{
+        srt: string
+        text: string
+        cueCount: number
+        charCount: number
+        durationSec: number
+        audioBytes: number
+      }>
+      saveSrt: (suggestedName: string, srt: string) => Promise<string>
+    }
   }
 }
 

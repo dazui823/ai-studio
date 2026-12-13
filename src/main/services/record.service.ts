@@ -53,6 +53,12 @@ async function writeRecords(items: RecordItem[]): Promise<void> {
   await fs.writeFile(join(dbDir, 'records.json'), JSON.stringify(items, null, 2), 'utf-8')
 }
 
+/** 按 id 取一条录制记录，找不到返回 null。 */
+export async function findRecord(id: string): Promise<RecordItem | null> {
+  const items = await readRecords()
+  return items.find((it) => it.id === id) ?? null
+}
+
 /**
  * 必须在 app ready 之前调用：把 media:// 注册成特权协议，
  * 渲染层才能用 <video src="media:///record/xxx.webm"> 播放本地录像。

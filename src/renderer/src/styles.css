@@ -1018,3 +1018,35 @@ body {
   display: flex;
   gap: 10px;
 }
+
+.clip-sub {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  background: #fafbfc;
+}
+
+.clip-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #4e5969;
+  margin-bottom: 8px;
+}
+
+.clip-sub-preview {
+  margin: 0 0 6px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #f0f1f3;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #1d2129;
+  white-space: pre-wrap;
+}

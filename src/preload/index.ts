@@ -114,3 +114,17 @@ contextBridge.exposeInMainWorld('recordApi', {
   fix: (id: string) => ipcRenderer.invoke('record:fix', id) as Promise<RecordItem[]>,
   concat: (ids: string[]) => ipcRenderer.invoke('record:concat', ids) as Promise<RecordItem>
 })
+
+contextBridge.exposeInMainWorld('subtitleApi', {
+  generate: (recordId: string) =>
+    ipcRenderer.invoke('subtitle:generate', recordId) as Promise<{
+      srt: string
+      text: string
+      cueCount: number
+      charCount: number
+      durationSec: number
+      audioBytes: number
+    }>,
+  saveSrt: (suggestedName: string, srt: string) =>
+    ipcRenderer.invoke('subtitle:save', suggestedName, srt) as Promise<string>
+})

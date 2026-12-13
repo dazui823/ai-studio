@@ -13,7 +13,7 @@ function cleanError(e: unknown): string {
   return raw
     .replace(/^Error invoking remote method '[^']*':\s*/, '')
     .replace(/^Error:\s*/, '')
-    .replace(/^(REC|FFMPEG)_[A-Z]+:/, '')
+    .replace(/^(REC|FFMPEG|ASR)_[A-Z]+:/, '')
 }
 
 export default function ClipPanel() {
@@ -30,6 +30,15 @@ export default function ClipPanel() {
   const [reloadKey, setReloadKey] = useState(0)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [subBusy, setSubBusy] = useState(false)
+  const [subtitle, setSubtitle] = useState<{
+    srt: string
+    text: string
+    cueCount: number
+    charCount: number
+    durationSec: number
+    audioBytes: number
+  } | null>(null)
 
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -63,6 +72,7 @@ export default function ClipPanel() {
     setPreviewing(false)
     setNeedFix(false)
     setMsg('')
+    setSubtitle(null)
   }, [activeId])
 
   // 元数据真读得到以它为准，读不到就提示可修复
@@ -184,6 +194,34 @@ export default function ClipPanel() {
       setErr(cleanError(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const doSubtitle = async () => {
+    if (!active || subBusy) return
+    setSubBusy(true)
+    setErr('')
+    setMsg('正在抽音频并上传识别，视频越长越慢…')
+    try {
+      const r = await window.subtitleApi.generate(active.id)
+      setSubtitle(r)
+      setMsg(`识别完成：${r.cueCount} 条字幕、${r.charCount} 字`)
+    } catch (e) {
+      setMsg('')
+      setErr(cleanError(e))
+    } finally {
+      setSubBusy(false)
+    }
+  }
+
+  const saveSubtitle = async () => {
+    if (!active || !subtitle) return
+    const base = active.file.replace(/^record\//, '').replace(/\.[^.]+$/, '')
+    try {
+      const saved = await window.subtitleApi.saveSrt(`${base}.srt`, subtitle.srt)
+      if (saved) setMsg(`字幕已保存：${saved}`)
+    } catch (e) {
+      setErr(cleanError(e))
     }
   }
 
@@ -339,7 +377,34 @@ export default function ClipPanel() {
                   <button className="btn" type="button" onClick={() => void doTrim()} disabled={busy}>
                     {busy ? '处理中…' : '导出为新片段'}
                   </button>
+                  <button
+                    className="btn btn-ghost"
+                    type="button"
+                    onClick={() => void doSubtitle()}
+                    disabled={subBusy || busy}
+                    title="把这段的口播转成 SRT 字幕"
+                  >
+                    {subBusy ? '识别中…' : '生成字幕'}
+                  </button>
                 </div>
+
+                {subtitle && (
+                  <div className="clip-sub">
+                    <div className="clip-sub-head">
+                      <span>
+                        {subtitle.cueCount} 条 · {subtitle.charCount} 字 · 音频{' '}
+                        {(subtitle.durationSec / 60).toFixed(1)} 分钟
+                      </span>
+                      <button className="btn btn-ghost" type="button" onClick={() => void saveSubtitle()}>
+                        导出 SRT
+                      </button>
+                    </div>
+                    <pre className="clip-sub-preview">
+                      {subtitle.srt.split('\n').slice(0, 18).join('\n')}
+                    </pre>
+                    <div className="project-meta">上面只显示前 6 条，完整字幕点「导出 SRT」</div>
+                  </div>
+                )}
               </>
             )}
           </section>
