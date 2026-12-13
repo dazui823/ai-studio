@@ -56,7 +56,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
         content: r.content,
         createdAt: r.createdAt,
         status: r.status,
-        ...(r.starred ? { starred: true } : {})
+        ...(r.starred ? { starred: true } : {}),
+        ...(r.refs && r.refs.length > 0 ? { refs: r.refs } : {}),
+        ...(r.unverified && r.unverified.length > 0 ? { unverified: r.unverified } : {})
       }
       if (r.images && r.images.length > 0) {
         // 历史里存的是 media 相对路径，渲染前转成 data URL。

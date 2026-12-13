@@ -63,6 +63,8 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
   const [copiedId, setCopiedId] = useState('')
   const [quote, setQuote] = useState('')
   const [onlyStarred, setOnlyStarred] = useState(false)
+  /** 当前展开的知识库出处，格式 `${消息id}-${序号}`。 */
+  const [openRef, setOpenRef] = useState('')
   const previewAt = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -287,6 +289,38 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
                     {m.status === 'streaming' ? '…' : ''}
                   </div>
                 ) : null}
+                {m.role === 'assistant' && m.unverified && m.unverified.length > 0 && (
+                  <div className="chat-warn" title="程序把回答里的数字和知识库原文逐一比对过">
+                    ⚠ 这段话里的数字 {m.unverified.join('、')} 在知识库资料中找不到，可能是模型编的，
+                    请核对后再用。
+                  </div>
+                )}
+                {m.role === 'assistant' && m.refs && m.refs.length > 0 && (
+                  <div className="chat-refs">
+                    <div className="chat-refs-title">参考来源</div>
+                    {m.refs.map((r, i) => {
+                      const key = `${m.id}-${i}`
+                      const open = openRef === key
+                      return (
+                        <div className="chat-ref-item" key={key}>
+                          <button
+                            type="button"
+                            className="chat-ref-head"
+                            onClick={() => setOpenRef(open ? '' : key)}
+                            title="点击查看命中的原文片段"
+                          >
+                            <span className="chat-ref-no">【{i + 1}】</span>
+                            <span className="chat-ref-doc">
+                              《{r.docTitle}》第 {r.index + 1} 段
+                            </span>
+                            <span className="chat-ref-toggle">{open ? '收起' : '看原文'}</span>
+                          </button>
+                          {open && <div className="chat-ref-body">{r.text}</div>}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
               <div className="chat-meta">
                 <span>

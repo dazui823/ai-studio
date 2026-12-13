@@ -6,6 +6,16 @@ import { readConfig } from './config.service'
 import { resolveDbDir, resolveMediaDir } from './paths'
 import { searchKnowledge } from './knowledge.service'
 
+/** 本轮回答引用的知识库出处，编号与提示词里的【n】一一对应。 */
+export interface KbRef {
+  docId: string
+  docTitle: string
+  /** 切片序号，从 0 开始。 */
+  index: number
+  /** 命中片段原文，前端展开时直接显示。 */
+  text: string
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -16,6 +26,10 @@ export interface ChatMessage {
   images?: string[]
   /** 是否被用户收藏。 */
   starred?: boolean
+  /** 本轮回答用到的知识库出处。 */
+  refs?: KbRef[]
+  /** 程序核验出的、资料里找不到的数字，提示可能是模型编的。 */
+  unverified?: string[]
 }
 
 export interface ChatRecord {
@@ -29,6 +43,10 @@ export interface ChatRecord {
   images?: string[]
   /** 是否被用户收藏。 */
   starred?: boolean
+  /** 本轮回答用到的知识库出处。 */
+  refs?: KbRef[]
+  /** 程序核验出的、资料里找不到的数字，提示可能是模型编的。 */
+  unverified?: string[]
 }
 
 export interface ChatEvent {
@@ -68,29 +86,62 @@ const KB_TOP_K = 3
 const KB_MAX_CHARS = 1800
 
 /**
- * 按用户问题检索知识库，拼成一段参考资料。
- * 没命中返回空串，对话就完全不受影响。
+ * 按用户问题检索知识库，拼成一段带编号的参考资料，同时把出处一起返回。
+ * 没命中返回空 system + 空 refs，对话就完全不受影响。
  */
-async function buildKbContext(query: string): Promise<string> {
+async function buildKbContext(query: string): Promise<{ system: string; refs: KbRef[] }> {
+  const empty = { system: '', refs: [] as KbRef[] }
   try {
     const hits = await searchKnowledge(query, KB_TOP_K)
-    if (hits.length === 0) return ''
+    if (hits.length === 0) return empty
     let body = ''
+    const refs: KbRef[] = []
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i]
-      const block = `【${i + 1}】《${h.docTitle}》\n${h.text}\n\n`
+      const block = `【${i + 1}】《${h.docTitle}》第${h.index + 1}段\n${h.text}\n\n`
       if (body.length + block.length > KB_MAX_CHARS) break
       body += block
+      refs.push({ docId: h.docId, docTitle: h.docTitle, index: h.index, text: h.text })
     }
-    if (!body.trim()) return ''
-    return (
-      '下面是用户知识库里检索到的相关内容，回答时优先参考；' +
-      '如果这些内容和问题无关就直接忽略，不要编造。\n\n' +
-      body.trim()
-    )
+    if (!body.trim()) return empty
+    return {
+      refs,
+      system:
+        '下面是用户知识库里检索到的资料，编号【1】【2】…就是出处编号。\n' +
+        '必须遵守：\n' +
+        '1. 只复述资料里明确写了的内容。价格、数量、规格、人名、日期必须和原文一字不差，' +
+        '不许推算、合并、换算，也不许把几段拼起来得出原文没有的数字。\n' +
+        '2. 【编号】只能标在这句话确实出自的那一段后面。资料里没写的句子，一个编号都不许标。\n' +
+        '3. 资料里没写的内容，先明确说「资料里没提到」，再给建议时必须说明那是你的建议、不是资料里的内容。\n' +
+        '4. 资料和问题无关就直接忽略。\n' +
+        '5. 不要沿用前面几轮对话里出现的数字和说法，每一轮只按本轮资料回答。\n\n' +
+        body.trim()
+    }
   } catch {
-    return ''
+    return empty
   }
+}
+
+/**
+ * 程序核验：挑出回答里「资料和本轮问题里都找不到」的数字。
+ * 模型编价格是这套系统最容易出的事故，不能只靠提示词自觉。
+ */
+function findUnverifiedNumbers(answer: string, refs: KbRef[], question: string): string[] {
+  if (refs.length === 0) return []
+  const source = refs.map((r) => r.text).join('\n') + '\n' + question
+  const clean = answer
+    .replace(/【\d+】/g, ' ') // 出处编号不算数字内容
+    .replace(/^\s*\d+[.、)]/gm, ' ') // 行首列表序号
+  const out: string[] = []
+  for (const m of clean.matchAll(/\d+(?:\.\d+)?/g)) {
+    const num = m[0]
+    // 一位数多半是段号、条数、人数，噪声太大，放过
+    if (Number(num) < 10) continue
+    if (/^(19|20)\d{2}$/.test(num)) continue
+    if (source.includes(num)) continue
+    if (!out.includes(num)) out.push(num)
+  }
+  return out
 }
 
 let msgCounter = 0
@@ -224,10 +275,12 @@ async function handleStart(
   })
   const model = hasImages ? cfg.visionModel : cfg.chatModel
 
-  // 知识库检索：只对文字问题做，命中了才注入
-  const kbText = userText ? await buildKbContext(userText) : ''
-  const messages: Array<{ role: string; content: string | ChatContentPart[] }> = kbText
-    ? [{ role: 'system', content: kbText }, ...context]
+  // 知识库检索：只对文字问题做，命中了才注入，同时把出处挂到本轮回答上
+  const kb = userText ? await buildKbContext(userText) : { system: '', refs: [] as KbRef[] }
+  const refs = kb.refs
+  const refPatch = refs.length > 0 ? { refs } : {}
+  const messages: Array<{ role: string; content: string | ChatContentPart[] }> = kb.system
+    ? [{ role: 'system', content: kb.system }, ...context]
     : context
 
   // 无 key：本地回声兜底，不连上游。
@@ -235,13 +288,17 @@ async function handleStart(
     const replyId = nextMsgId()
     const imgNote = hasImages ? `${payloadImages.length} 张图片，` : ''
     const acc = `收到：${imgNote}${userText || '（图片）'}（未配置密钥，本地回声；保存密钥后走真实模型）`
+    const unverified = findUnverifiedNumbers(acc, refs, userText)
+    const warnPatch = unverified.length > 0 ? { unverified } : {}
     session.history.push({ role: 'assistant', content: acc })
     emit(event, projectId, {
       id: replyId,
       role: 'assistant',
       content: acc,
       createdAt: Date.now(),
-      status: 'done'
+      status: 'done',
+      ...refPatch,
+      ...warnPatch
     })
     void appendChatRecord({
       id: replyId,
@@ -249,7 +306,9 @@ async function handleStart(
       role: 'assistant',
       content: acc,
       createdAt: Date.now(),
-      status: 'done'
+      status: 'done',
+      ...refPatch,
+      ...warnPatch
     })
     return { status: 'done' }
   }
@@ -336,13 +395,17 @@ async function handleStart(
 
     clearTimeout(timer)
     if (!acc.trim()) acc = '（模型未返回内容）'
+    const unverified = findUnverifiedNumbers(acc, refs, userText)
+    const warnPatch = unverified.length > 0 ? { unverified } : {}
     session.history.push({ role: 'assistant', content: acc })
     emit(event, projectId, {
       id: replyId,
       role: 'assistant',
       content: acc,
       createdAt: Date.now(),
-      status: 'done'
+      status: 'done',
+      ...refPatch,
+      ...warnPatch
     })
     void appendChatRecord({
       id: replyId,
@@ -350,7 +413,9 @@ async function handleStart(
       role: 'assistant',
       content: acc,
       createdAt: Date.now(),
-      status: 'done'
+      status: 'done',
+      ...refPatch,
+      ...warnPatch
     })
     return { status: 'done' }
   } catch (e) {
@@ -363,7 +428,8 @@ async function handleStart(
         role: 'assistant',
         content,
         createdAt: Date.now(),
-        status: 'cancelled'
+        status: 'cancelled',
+        ...refPatch
       })
       void appendChatRecord({
         id: replyId,
@@ -371,7 +437,8 @@ async function handleStart(
         role: 'assistant',
         content,
         createdAt: Date.now(),
-        status: 'cancelled'
+        status: 'cancelled',
+        ...refPatch
       })
       return { status: 'cancelled' }
     }
@@ -382,7 +449,8 @@ async function handleStart(
         role: 'assistant',
         content,
         createdAt: Date.now(),
-        status: 'error'
+        status: 'error',
+        ...refPatch
       })
       void appendChatRecord({
         id: replyId,
@@ -390,7 +458,8 @@ async function handleStart(
         role: 'assistant',
         content,
         createdAt: Date.now(),
-        status: 'error'
+        status: 'error',
+        ...refPatch
       })
       return { status: 'timeout' }
     }
@@ -411,7 +480,8 @@ async function handleStart(
       role: 'assistant',
       content,
       createdAt: Date.now(),
-      status: 'error'
+      status: 'error',
+      ...refPatch
     })
     void appendChatRecord({
       id: replyId,
@@ -419,7 +489,8 @@ async function handleStart(
       role: 'assistant',
       content,
       createdAt: Date.now(),
-      status: 'error'
+      status: 'error',
+      ...refPatch
     })
     return { status: 'error' }
   }
