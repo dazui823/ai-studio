@@ -13,8 +13,11 @@ function fmtSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function pickMime(): string {
-  const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+/** 带音轨时优先 opus，避免部分播放器没声音。 */
+function pickMime(withAudio: boolean): string {
+  const candidates = withAudio
+    ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+    : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
   return candidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
 }
 
@@ -29,6 +32,8 @@ function cleanError(e: unknown): string {
 export default function RecordPanel() {
   const [sources, setSources] = useState<RecordSource[]>([])
   const [sourceId, setSourceId] = useState('')
+  const [mics, setMics] = useState<MediaDeviceInfo[]>([])
+  const [micId, setMicId] = useState('none')
   const [items, setItems] = useState<RecordItem[]>([])
   const [recording, setRecording] = useState(false)
   const [elapsed, setElapsed] = useState(0)
@@ -37,12 +42,24 @@ export default function RecordPanel() {
 
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const micStreamRef = useRef<MediaStream | null>(null)
+  const audioCtxRef = useRef<AudioContext | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const startedAtRef = useRef(0)
   const timerRef = useRef<number | null>(null)
+  const hasAudioRef = useRef(false)
 
   const refresh = async () => {
     setItems(await window.recordApi.list())
+  }
+
+  const refreshMics = async () => {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      setMics(devices.filter((d) => d.kind === 'audioinput'))
+    } catch {
+      // 拿不到设备列表就只保留“不录麦克风”
+    }
   }
 
   useEffect(() => {
@@ -54,6 +71,7 @@ export default function RecordPanel() {
       } catch (e) {
         setErr(cleanError(e))
       }
+      await refreshMics()
       try {
         await refresh()
       } catch (e) {
@@ -63,8 +81,19 @@ export default function RecordPanel() {
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current)
       streamRef.current?.getTracks().forEach((t) => t.stop())
+      micStreamRef.current?.getTracks().forEach((t) => t.stop())
+      void audioCtxRef.current?.close()
     }
   }, [])
+
+  const releaseAudio = () => {
+    micStreamRef.current?.getTracks().forEach((t) => t.stop())
+    micStreamRef.current = null
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close()
+      audioCtxRef.current = null
+    }
+  }
 
   const finish = async () => {
     if (timerRef.current) {
@@ -73,6 +102,7 @@ export default function RecordPanel() {
     }
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
+    releaseAudio()
     setRecording(false)
 
     const rec = recorderRef.current
@@ -106,15 +136,37 @@ export default function RecordPanel() {
       return
     }
     try {
-      await window.recordApi.select(sourceId)
-      const stream = await navigator.mediaDevices.getDisplayMedia({
+      const display = await navigator.mediaDevices.getDisplayMedia({
         video: true,
         audio: false
       })
-      streamRef.current = stream
+      streamRef.current = display
 
-      const mime = pickMime()
-      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined)
+      // 麦克风：单独取流，再用 AudioContext 混成一条音轨挂到录像上
+      let audioTracks: MediaStreamTrack[] = []
+      if (micId !== 'none') {
+        try {
+          const micStream = await navigator.mediaDevices.getUserMedia({
+            audio: micId ? { deviceId: { exact: micId } } : true
+          })
+          micStreamRef.current = micStream
+          const ctx = new AudioContext()
+          audioCtxRef.current = ctx
+          if (ctx.state === 'suspended') await ctx.resume()
+          const dest = ctx.createMediaStreamDestination()
+          ctx.createMediaStreamSource(micStream).connect(dest)
+          audioTracks = dest.stream.getAudioTracks()
+        } catch (e) {
+          setErr(`麦克风打不开：${cleanError(e)}。这次先录无声画面。`)
+          releaseAudio()
+          audioTracks = []
+        }
+      }
+
+      hasAudioRef.current = audioTracks.length > 0
+      const mixed = new MediaStream([...display.getVideoTracks(), ...audioTracks])
+      const mime = pickMime(hasAudioRef.current)
+      const rec = new MediaRecorder(mixed, mime ? { mimeType: mime } : undefined)
       chunksRef.current = []
       rec.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data)
@@ -123,7 +175,7 @@ export default function RecordPanel() {
         void finish()
       }
       // 用户在系统弹窗里点“停止共享”时同步收尾
-      stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+      display.getVideoTracks()[0]?.addEventListener('ended', () => {
         if (rec.state !== 'inactive') rec.stop()
       })
 
@@ -136,10 +188,13 @@ export default function RecordPanel() {
         () => setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000)),
         500
       )
+      // 授权后设备名才从空变成真名，刷一次列表
+      void refreshMics()
     } catch (e) {
       setErr(cleanError(e))
       streamRef.current?.getTracks().forEach((t) => t.stop())
       streamRef.current = null
+      releaseAudio()
     }
   }
 
@@ -165,7 +220,7 @@ export default function RecordPanel() {
       <section className="panel">
         <h2>屏幕录制</h2>
         <div className="kb-tip">
-          选一个屏幕或窗口，点开始录制。录完自动存到本地 media/record/，可以直接在这里回放。
+          选屏幕或窗口，需要声音就把麦克风选上。录完自动存到本地 media/record/，直接在这里回放。
         </div>
 
         <div className="rec-bar">
@@ -174,11 +229,27 @@ export default function RecordPanel() {
             value={sourceId}
             onChange={(e) => setSourceId(e.target.value)}
             disabled={recording || sources.length === 0}
+            title="录制画面来源"
           >
             {sources.length === 0 && <option value="">没有可录的屏幕</option>}
             {sources.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="input rec-select"
+            value={micId}
+            onChange={(e) => setMicId(e.target.value)}
+            disabled={recording}
+            title="麦克风"
+          >
+            <option value="none">不录麦克风</option>
+            {mics.map((m, i) => (
+              <option key={m.deviceId || `mic-${i}`} value={m.deviceId}>
+                {m.label || `麦克风 ${i + 1}`}
               </option>
             ))}
           </select>
