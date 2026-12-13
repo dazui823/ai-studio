@@ -64,10 +64,25 @@ P0 起窗口 → P1 状态/项目页 → P2 数据安全 → P4 对话通道 →
 - B2-2 `5288bd8`：PDF / DOCX 导入。主进程用 `pdf-parse@2.4.5`（新 API：`new PDFParse({data})` → `getText()`）和 `mammoth@1.13.1` 抽正文，前端二进制走 `arrayBuffer()` 上传（限 20MB）。**只支持有文字层的文件**，扫描版 PDF 会明确提示「抽不到文字，需要 OCR，暂不支持」
 - 设置页（`16b7f97`，计划外新增）：新增「拉取可用模型列表」，对话 / 视觉 / 出图三处改为可输入的下拉候选；出图模型从只读改为可编辑保存
 
+### 对话增强（1.2.2）
+
+- 对话可挂文件：txt / md / csv / json / log / pdf / docx，正文随消息发给模型（单条最多 3 个，单文件 20MB，超 12000 字截断）
+- 助手回答走 Markdown 渲染（`react-markdown` + `remark-gfm`），标题、列表、表格、代码块正常显示
+- 消息操作：复制、重答（仅最后一轮）、导出为 Markdown、追问引用、收藏（顶部可筛选「只看收藏」）
+
 ### 版本记录
 
 - 1.1.0：阶段二整体（录制 → 剪辑台），安装包 147.2MB
 - 1.2.0：阶段三整体（知识库 + 对话检索 + PDF/DOCX 导入 + 模型选择），安装包 166.3MB（+19MB 来自 pdf-parse / mammoth）
+- 1.2.1：**作废**。打包时跳过了 `npm run build`，`out/renderer` 还是旧产物，装进去是 1.1.0 时代的前端界面
+- 1.2.2：补完整构建后重发，安装包 166.9MB，含上面「对话增强」全部内容
+
+### 发版注意（踩过的坑）
+
+1. **必须先 `npm run build`**。开发模式下前端由 dev server 提供，`out/renderer` 不会更新；直接跑 electron-builder 会把旧前端打进包。用 `npm run pack:publish` 最稳（它自带 build）。
+2. `electron-builder --publish always` 在本机网络下经常上传中断，失败后 Release 里可能只有 blockmap。手工补传时用 .NET `HttpClient` 流式上传（本机没有 `curl.exe`）。
+3. 手工补传后要自己生成 `latest.yml`（sha512 用 `Get-FileHash -Algorithm SHA512` 转 Base64，size 用字节数），否则自动更新读不到新版本。
+4. 打包前先杀掉 `release\win-unpacked` 下的进程，否则 EBUSY。
 
 ## ffmpeg（剪辑功能依赖）
 
