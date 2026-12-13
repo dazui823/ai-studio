@@ -2,10 +2,10 @@ import { ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { PDFParse } from 'pdf-parse'
 import mammoth from 'mammoth'
 import { resolveDbDir } from './paths'
 import { logInfo } from './logger.service'
+import { extractPdfText } from './ocr.service'
 
 /** 知识库文档：一份导入的文件对应一条。 */
 export interface KbDoc {
@@ -328,17 +328,14 @@ export async function searchKnowledge(query: string, topK = DEFAULT_TOP_K): Prom
   return scoreChunks(store.chunks, query, topK)
 }
 
-/** 二进制文档（pdf / docx）抽取正文。 */
+/** 二进制文档（pdf / docx）抽取正文。扫描版 PDF 没有文字层时走本地 OCR。 */
 async function extractText(data: Buffer, ext: string): Promise<string> {
   if (ext === 'pdf') {
-    const parser = new PDFParse({ data })
-    try {
-      const result = await parser.getText()
-      // 去掉 pdf-parse 自己加的 "-- 1 of 3 --" 页标记，别混进切片
-      return (result.text || '').replace(/^--\s*\d+\s+of\s+\d+\s*--\s*$/gm, '')
-    } finally {
-      await parser.destroy().catch(() => undefined)
-    }
+    // pdfjs 内部会 structuredClone 这份数据，必须是独立缓冲区；
+    // Buffer 是池化内存上的视图，直接传会报 DataCloneError
+    const bytes = new Uint8Array(data.length)
+    bytes.set(data)
+    return extractPdfText(bytes)
   }
   if (ext === 'docx') {
     const result = await mammoth.extractRawText({ buffer: data })
@@ -365,7 +362,7 @@ export async function addDocumentFromFile(input: {
 
   const text = await extractText(Buffer.from(input.data), ext)
   if (!text.trim()) {
-    throw new Error('KB_EMPTY:这份文件里抽不到文字（扫描版 PDF 需要 OCR，暂不支持）')
+    throw new Error('KB_EMPTY:这份文件里抽不到文字，OCR 也没识别出内容')
   }
   return addDocument({ fileName, text })
 }
