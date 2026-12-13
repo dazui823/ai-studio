@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { resolveDbDir, resolveMediaDir } from './paths'
 import { logInfo } from './logger.service'
-import { trimVideo, remuxWebm } from './video.service'
+import { trimVideo, remuxWebm, concatVideos } from './video.service'
 
 /** 可录制的屏幕 / 窗口。 */
 export interface RecordSource {
@@ -324,4 +324,50 @@ export function registerRecordIpc(): void {
       return item
     }
   )
+
+  // 多段拼接：按传入顺序拼成一条新记录
+  ipcMain.handle('record:concat', async (_e, ids: string[]): Promise<RecordItem> => {
+    const picked = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
+    if (picked.length < 2) throw new Error('REC_EMPTY:至少要选两段')
+
+    const items = await readRecords()
+    const sources = picked.map((id) => {
+      const found = items.find((i) => i.id === id)
+      if (!found) throw new Error('REC_MISSING:有选中的录像已经不存在了')
+      return found
+    })
+
+    const base = resolveMediaDir()
+    const inputs = sources.map((s) => join(base, s.file))
+    for (const f of inputs) {
+      if (!existsSync(f)) throw new Error('REC_MISSING:有文件不在了，无法拼接')
+    }
+
+    const dir = join(base, 'record')
+    await fs.mkdir(dir, { recursive: true })
+    const stampBase = stamp()
+    let fileName = `${stampBase}-join.webm`
+    let n = 1
+    while (existsSync(join(dir, fileName))) {
+      fileName = `${stampBase}-join-${n++}.webm`
+    }
+    const outAbs = join(dir, fileName)
+
+    await concatVideos(inputs, outAbs)
+
+    const stat = await fs.stat(outAbs)
+    const item: RecordItem = {
+      id: `rec-${Date.now()}-join`,
+      file: `record/${fileName}`,
+      size: stat.size,
+      durationMs: sources.reduce((sum, s) => sum + s.durationMs, 0),
+      mime: sources[0].mime || 'video/webm',
+      createdAt: Date.now()
+    }
+    const next = await readRecords()
+    next.push(item)
+    await writeRecords(next)
+    void logInfo('record', `concat ${sources.length} -> ${item.file} ${item.durationMs}ms`)
+    return item
+  })
 }

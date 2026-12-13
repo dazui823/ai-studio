@@ -68,6 +68,7 @@ declare global {
       remove: (id: string) => Promise<RecordItem[]>
       trim: (input: { id: string; startSec: number; endSec: number }) => Promise<RecordItem>
       fix: (id: string) => Promise<RecordItem[]>
+      concat: (ids: string[]) => Promise<RecordItem>
     }
   }
 }

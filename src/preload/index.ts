@@ -98,5 +98,6 @@ contextBridge.exposeInMainWorld('recordApi', {
   remove: (id: string) => ipcRenderer.invoke('record:remove', id) as Promise<RecordItem[]>,
   trim: (input: { id: string; startSec: number; endSec: number }) =>
     ipcRenderer.invoke('record:trim', input) as Promise<RecordItem>,
-  fix: (id: string) => ipcRenderer.invoke('record:fix', id) as Promise<RecordItem[]>
+  fix: (id: string) => ipcRenderer.invoke('record:fix', id) as Promise<RecordItem[]>,
+  concat: (ids: string[]) => ipcRenderer.invoke('record:concat', ids) as Promise<RecordItem>
 })

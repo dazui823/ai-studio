@@ -666,6 +666,25 @@ body {
   flex-shrink: 0;
 }
 
+.clip-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.clip-list-head h2 {
+  margin: 0;
+}
+
+.clip-msgbar {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .clip-src {
   border: 1px solid #e5e6eb;
   border-radius: 8px;
@@ -673,6 +692,21 @@ body {
   cursor: pointer;
   margin-bottom: 8px;
   background: #fff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.clip-src input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.clip-src-body {
+  min-width: 0;
+  flex: 1;
 }
 
 .clip-src:hover {

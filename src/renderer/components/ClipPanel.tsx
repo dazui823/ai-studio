@@ -19,6 +19,7 @@ function cleanError(e: unknown): string {
 export default function ClipPanel() {
   const [items, setItems] = useState<RecordItem[]>([])
   const [activeId, setActiveId] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
   const [duration, setDuration] = useState(0)
   const [start, setStart] = useState(0)
   const [end, setEnd] = useState(0)
@@ -186,6 +187,29 @@ export default function ClipPanel() {
     }
   }
 
+  // 勾选顺序就是拼接顺序
+  const togglePick = (id: string) => {
+    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const doConcat = async () => {
+    if (picked.length < 2) return
+    setBusy(true)
+    setErr('')
+    setMsg('')
+    try {
+      const item = await window.recordApi.concat(picked)
+      setMsg(`已拼成 ${item.file}（${fmtTime(item.durationMs / 1000)}）`)
+      setPicked([])
+      await refresh()
+      setActiveId(item.id)
+    } catch (e) {
+      setErr(cleanError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="project-page">
       {items.length === 0 ? (
@@ -193,17 +217,36 @@ export default function ClipPanel() {
       ) : (
         <div className="clip-layout">
           <section className="panel clip-list">
-            <h2>素材（{items.length}）</h2>
+            <div className="clip-list-head">
+              <h2>素材（{items.length}）</h2>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() => void doConcat()}
+                disabled={picked.length < 2 || busy}
+                title="勾选两段以上，按勾选顺序拼成一条"
+              >
+                拼接选中{picked.length > 0 ? `（${picked.length}）` : ''}
+              </button>
+            </div>
             {items.map((item) => (
               <div
                 key={item.id}
                 className={`clip-src${item.id === activeId ? ' active' : ''}`}
                 onClick={() => setActiveId(item.id)}
               >
-                <div className="kb-item-title">{item.file.replace(/^record\//, '')}</div>
-                <div className="project-meta">
-                  {fmtTime(item.durationMs / 1000)} ·{' '}
-                  {new Date(item.createdAt).toLocaleTimeString('zh-CN')}
+                <input
+                  type="checkbox"
+                  checked={picked.includes(item.id)}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={() => togglePick(item.id)}
+                />
+                <div className="clip-src-body">
+                  <div className="kb-item-title">{item.file.replace(/^record\//, '')}</div>
+                  <div className="project-meta">
+                    {fmtTime(item.durationMs / 1000)} ·{' '}
+                    {new Date(item.createdAt).toLocaleTimeString('zh-CN')}
+                  </div>
                 </div>
               </div>
             ))}
@@ -294,15 +337,18 @@ export default function ClipPanel() {
                     预览这一段
                   </button>
                   <button className="btn" type="button" onClick={() => void doTrim()} disabled={busy}>
-                    {busy ? '导出中…' : '导出为新片段'}
+                    {busy ? '处理中…' : '导出为新片段'}
                   </button>
                 </div>
-
-                {msg && <div className="kb-msg">{msg}</div>}
-                {err && <div className="kb-err">{err}</div>}
               </>
             )}
           </section>
+        </div>
+      )}
+      {(msg || err) && (
+        <div className="clip-msgbar">
+          {msg && <span className="kb-msg">{msg}</span>}
+          {err && <span className="kb-err">{err}</span>}
         </div>
       )}
     </div>
