@@ -2,6 +2,8 @@ import { ipcMain } from 'electron'
 import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { PDFParse } from 'pdf-parse'
+import mammoth from 'mammoth'
 import { resolveDbDir } from './paths'
 import { logInfo } from './logger.service'
 
@@ -326,6 +328,48 @@ export async function searchKnowledge(query: string, topK = DEFAULT_TOP_K): Prom
   return scoreChunks(store.chunks, query, topK)
 }
 
+/** 二进制文档（pdf / docx）抽取正文。 */
+async function extractText(data: Buffer, ext: string): Promise<string> {
+  if (ext === 'pdf') {
+    const parser = new PDFParse({ data })
+    try {
+      const result = await parser.getText()
+      // 去掉 pdf-parse 自己加的 "-- 1 of 3 --" 页标记，别混进切片
+      return (result.text || '').replace(/^--\s*\d+\s+of\s+\d+\s*--\s*$/gm, '')
+    } finally {
+      await parser.destroy().catch(() => undefined)
+    }
+  }
+  if (ext === 'docx') {
+    const result = await mammoth.extractRawText({ buffer: data })
+    return result.value || ''
+  }
+  throw new Error(`KB_TYPE:不支持 .${ext} 文件`)
+}
+
+/**
+ * 导入 pdf / docx：主进程解析出正文后，走和纯文本一样的切片入库流程。
+ * 扫描版 PDF 没有文字层，抽不出内容，会明确报错而不是静默失败。
+ */
+export async function addDocumentFromFile(input: {
+  fileName: string
+  data: Uint8Array
+}): Promise<KbDoc> {
+  const fileName = (input.fileName || '').trim()
+  const dot = fileName.lastIndexOf('.')
+  const ext = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : ''
+  if (ext !== 'pdf' && ext !== 'docx') {
+    throw new Error(`KB_TYPE:暂不支持 .${ext || '无扩展名'}，只收 pdf / docx / txt / md`)
+  }
+  if (!input.data || input.data.byteLength === 0) throw new Error('KB_EMPTY:文件是空的')
+
+  const text = await extractText(Buffer.from(input.data), ext)
+  if (!text.trim()) {
+    throw new Error('KB_EMPTY:这份文件里抽不到文字（扫描版 PDF 需要 OCR，暂不支持）')
+  }
+  return addDocument({ fileName, text })
+}
+
 export function registerKnowledgeIpc(): void {
   ipcMain.handle('kb:list', () => listDocs())
   ipcMain.handle('kb:chunks', (_e, docId: string) => listChunks(docId))
@@ -334,6 +378,9 @@ export function registerKnowledgeIpc(): void {
     (_e, input: { title?: string; fileName: string; text: string }) => addDocument(input)
   )
   ipcMain.handle('kb:remove', (_e, docId: string) => removeDocument(docId))
+  ipcMain.handle('kb:addFile', (_e, input: { fileName: string; data: Uint8Array }) =>
+    addDocumentFromFile(input)
+  )
   ipcMain.handle('kb:search', (_e, query: string, topK?: number) =>
     searchKnowledge(query, typeof topK === 'number' ? topK : DEFAULT_TOP_K)
   )

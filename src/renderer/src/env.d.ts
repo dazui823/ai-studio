@@ -57,6 +57,7 @@ declare global {
       chunks: (docId: string) => Promise<KbChunk[]>
       add: (input: { title?: string; fileName: string; text: string }) => Promise<KbDoc>
       remove: (docId: string) => Promise<KbDoc[]>
+      addFile: (input: { fileName: string; data: Uint8Array }) => Promise<KbDoc>
       search: (query: string, topK?: number) => Promise<KbHit[]>
     }
     recordApi: {

@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "mammoth": "^1.13.1",
+    "pdf-parse": "^2.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7",
@@ -21,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/pdf-parse": "^1.1.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

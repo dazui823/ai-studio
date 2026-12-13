@@ -60,7 +60,7 @@ export default function KnowledgePanel() {
       <section className="panel">
         <h2>知识库（{docs.length} 份）</h2>
         <div className="kb-tip">
-          把 txt / md 文件拖进来或点下面选择。系统按段切成小片存本地，重建索引不需要联网。
+          把 txt / md / pdf / docx 文件拖进来或点下面选择。系统按段切成小片存本地，重建索引不需要联网。
         </div>
 
         <div
@@ -77,12 +77,12 @@ export default function KnowledgePanel() {
             void ingest(Array.from(e.dataTransfer.files))
           }}
         >
-          {busy ? '正在解析入库…' : '拖文件到这里，或点击选择（txt / md）'}
+          {busy ? '正在解析入库…' : '拖文件到这里，或点击选择（txt / md / pdf / docx）'}
         </div>
         <input
           ref={fileRef}
           type="file"
-          accept=".txt,.md,.markdown,.log,.csv,.json"
+          accept=".txt,.md,.markdown,.log,.csv,.json,.pdf,.docx"
           multiple
           hidden
           onChange={(e) => {
@@ -97,7 +97,7 @@ export default function KnowledgePanel() {
         {loading && docs.length === 0 && <div className="empty">正在读取…</div>}
 
         {!loading && docs.length === 0 && (
-          <div className="empty">还没有文档。先拖一份 txt 或 md 进来试试。</div>
+          <div className="empty">还没有文档。先拖一份 txt / md / pdf / docx 进来试试。</div>
         )}
 
         {docs.length > 0 && (
