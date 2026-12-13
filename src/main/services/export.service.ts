@@ -48,12 +48,13 @@ export async function exportVertical(recordId: string, mode: VerticalMode): Prom
   const probe = await runFfmpeg(bin, ['-i', input])
   const hasAudio = /Stream #\d+:\d+[^\n]*: Audio:/.test(probe.stderr)
 
+  const filter = FILTERS[mode] ?? FILTERS.blur
   const argv = [
     '-y',
     '-i',
     input,
     '-filter_complex',
-    FILTERS[mode],
+    filter,
     '-map',
     '[v]',
     '-map',
