@@ -9,6 +9,7 @@ import { registerKnowledgeIpc } from './services/knowledge.service'
 import { registerMediaSchemePrivileges, registerRecordIpc } from './services/record.service'
 import { registerSubtitleIpc } from './services/subtitle.service'
 import { registerCoverIpc } from './services/cover.service'
+import { registerExportIpc } from './services/export.service'
 import { registerUpdaterIpc } from './services/updater.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 
@@ -49,6 +50,7 @@ app.whenReady().then(() => {
   registerRecordIpc()
   registerSubtitleIpc()
   registerCoverIpc()
+  registerExportIpc()
   registerUpdaterIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()

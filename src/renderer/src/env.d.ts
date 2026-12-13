@@ -92,6 +92,9 @@ declare global {
       grab: (recordId: string, timeSec: number) => Promise<string>
       save: (dataUrl: string, suggestedName: string) => Promise<string>
     }
+    exportApi: {
+      vertical: (recordId: string, mode: 'crop' | 'pad') => Promise<string>
+    }
   }
 }
 

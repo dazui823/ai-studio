@@ -135,3 +135,8 @@ contextBridge.exposeInMainWorld('coverApi', {
   save: (dataUrl: string, suggestedName: string) =>
     ipcRenderer.invoke('cover:save', dataUrl, suggestedName) as Promise<string>
 })
+
+contextBridge.exposeInMainWorld('exportApi', {
+  vertical: (recordId: string, mode: 'crop' | 'pad') =>
+    ipcRenderer.invoke('export:vertical', recordId, mode) as Promise<string>
+})

@@ -13,7 +13,7 @@ function cleanError(e: unknown): string {
   return raw
     .replace(/^Error invoking remote method '[^']*':\s*/, '')
     .replace(/^Error:\s*/, '')
-    .replace(/^(REC|FFMPEG|ASR|COVER)_[A-Z]+:/, '')
+    .replace(/^(REC|FFMPEG|ASR|COVER|EXPORT)_[A-Z]+:/, '')
 }
 
 /**
@@ -87,6 +87,8 @@ export default function ClipPanel() {
   const [coverSrc, setCoverSrc] = useState('')
   const [coverTitle, setCoverTitle] = useState('')
   const [coverBusy, setCoverBusy] = useState(false)
+  const [vMode, setVMode] = useState<'crop' | 'pad'>('pad')
+  const [vBusy, setVBusy] = useState(false)
   const [subtitle, setSubtitle] = useState<{
     srt: string
     text: string
@@ -273,6 +275,22 @@ export default function ClipPanel() {
       setErr(cleanError(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const doVertical = async () => {
+    if (!active || vBusy) return
+    setVBusy(true)
+    setErr('')
+    setMsg('正在转码成竖屏，视频越长等得越久…')
+    try {
+      const saved = await window.exportApi.vertical(active.id, vMode)
+      setMsg(saved ? `竖屏视频已导出：${saved}` : '')
+    } catch (e) {
+      setMsg('')
+      setErr(cleanError(e))
+    } finally {
+      setVBusy(false)
     }
   }
 
@@ -496,6 +514,28 @@ export default function ClipPanel() {
                     title="把这段的口播转成 SRT 字幕"
                   >
                     {subBusy ? '识别中…' : '生成字幕'}
+                  </button>
+                </div>
+
+                <div className="clip-vertical">
+                  <span>竖屏导出</span>
+                  <select
+                    className="input"
+                    value={vMode}
+                    disabled={vBusy}
+                    onChange={(e) => setVMode(e.target.value as 'crop' | 'pad')}
+                  >
+                    <option value="pad">完整画面 · 上下黑边（录屏推荐）</option>
+                    <option value="crop">满屏裁切（会切掉两侧）</option>
+                  </select>
+                  <button
+                    className="btn btn-ghost"
+                    type="button"
+                    onClick={() => void doVertical()}
+                    disabled={vBusy || busy}
+                    title="转成 1080×1920 的 MP4"
+                  >
+                    {vBusy ? '转码中…' : '导出 1080×1920'}
                   </button>
                 </div>
 
