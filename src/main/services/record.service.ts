@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { resolveDbDir, resolveMediaDir } from './paths'
 import { logInfo } from './logger.service'
+import { trimVideo, remuxWebm } from './video.service'
 
 /** 可录制的屏幕 / 窗口。 */
 export interface RecordSource {
@@ -89,7 +90,11 @@ export function registerRecordIpc(): void {
     try {
       const url = new URL(request.url)
       // 兼容历史记录里带反斜杠的 Windows 路径
-      const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '').replace(/\\/g, '/')
+      // 注意：media:///record/a.webm 会被规范成 media://record/a.webm，
+      // 此时 record 落在 host 上，必须 host + pathname 拼回来
+      const rel = decodeURIComponent(`${url.host}${url.pathname}`)
+        .replace(/^\/+/, '')
+        .replace(/\\/g, '/')
       const base = resolve(resolveMediaDir())
       const full = resolve(base, rel)
       // 防目录穿越：解析后必须还在 media 目录内
@@ -202,10 +207,19 @@ export function registerRecordIpc(): void {
       const full = join(dir, fileName)
       await fs.writeFile(full, Buffer.from(data))
 
+      // 补时长元数据：MediaRecorder 产出的 webm 是 Duration: N/A，不补进度条拖不动
+      let size = data.byteLength
+      try {
+        await remuxWebm(full)
+        size = (await fs.stat(full)).size
+      } catch {
+        // 没有 ffmpeg 或重写失败就保留原始大小，不影响录制本身
+      }
+
       const item: RecordItem = {
         id: `rec-${Date.now()}`,
         file: `record/${fileName}`,
-        size: data.byteLength,
+        size,
         durationMs: Math.max(0, Math.round(input.durationMs || 0)),
         mime: input.mime || 'video/webm',
         createdAt: Date.now()
@@ -246,4 +260,68 @@ export function registerRecordIpc(): void {
     void logInfo('record', `remove ${target.file}`)
     return rest.slice().sort((a, b) => b.createdAt - a.createdAt)
   })
+
+  // 老录像补时长：原地重写容器，让进度条可拖
+  ipcMain.handle('record:fix', async (_e, id: string) => {
+    const items = await readRecords()
+    const target = items.find((i) => i.id === id)
+    if (!target) throw new Error('REC_MISSING:找不到这条录像')
+    const full = join(resolveMediaDir(), target.file)
+    if (!existsSync(full)) throw new Error('REC_MISSING:文件不在了')
+
+    await remuxWebm(full)
+    const stat = await fs.stat(full)
+    const next = items.map((i) => (i.id === id ? { ...i, size: stat.size } : i))
+    await writeRecords(next)
+    void logInfo('record', `fix duration ${target.file}`)
+    return next.slice().sort((a, b) => b.createdAt - a.createdAt)
+  })
+
+  // 无损裁剪：切一段出来，作为新记录入列表
+  ipcMain.handle(
+    'record:trim',
+    async (_e, input: { id: string; startSec: number; endSec: number }): Promise<RecordItem> => {
+      const items = await readRecords()
+      const src = items.find((i) => i.id === input.id)
+      if (!src) throw new Error('REC_MISSING:找不到这条录像')
+
+      const total = Math.max(0.2, src.durationMs / 1000)
+      const start = Math.max(0, Math.min(input.startSec, total - 0.2))
+      const end = Math.max(start + 0.2, Math.min(input.endSec, total))
+      const duration = end - start
+
+      const srcAbs = join(resolveMediaDir(), src.file)
+      if (!existsSync(srcAbs)) throw new Error('REC_MISSING:源文件不在了，无法裁剪')
+
+      const dir = join(resolveMediaDir(), 'record')
+      await fs.mkdir(dir, { recursive: true })
+      const base = stamp()
+      let fileName = `${base}-clip.webm`
+      let n = 1
+      while (existsSync(join(dir, fileName))) {
+        fileName = `${base}-clip-${n++}.webm`
+      }
+      const outAbs = join(dir, fileName)
+
+      await trimVideo({ input: srcAbs, output: outAbs, startSec: start, durationSec: duration })
+
+      const stat = await fs.stat(outAbs)
+      const item: RecordItem = {
+        id: `rec-${Date.now()}-clip`,
+        file: `record/${fileName}`,
+        size: stat.size,
+        durationMs: Math.round(duration * 1000),
+        mime: src.mime,
+        createdAt: Date.now()
+      }
+      const next = await readRecords()
+      next.push(item)
+      await writeRecords(next)
+      void logInfo(
+        'record',
+        `trim ${src.file} -> ${item.file} @${start.toFixed(2)}s +${duration.toFixed(2)}s`
+      )
+      return item
+    }
+  )
 }

@@ -653,3 +653,91 @@ body {
   border-radius: 8px;
   background: #000;
 }
+
+/* ---------- 剪辑 ---------- */
+.clip-layout {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.clip-list {
+  width: 260px;
+  flex-shrink: 0;
+}
+
+.clip-src {
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  margin-bottom: 8px;
+  background: #fff;
+}
+
+.clip-src:hover {
+  border-color: #94bfff;
+}
+
+.clip-src.active {
+  border-color: #165dff;
+  background: #f2f6ff;
+}
+
+.clip-stage {
+  flex: 1;
+  min-width: 0;
+}
+
+.clip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.clip-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.clip-label {
+  width: 34px;
+  color: #4e5969;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.clip-val {
+  width: 62px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: #1d2129;
+}
+
+.clip-summary {
+  justify-content: space-between;
+  color: #86909c;
+  font-size: 12px;
+}
+
+.clip-warn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff7e8;
+  color: #8a5a00;
+  font-size: 13px;
+}
+
+.clip-now {
+  font-variant-numeric: tabular-nums;
+}
+
+.clip-actions {
+  display: flex;
+  gap: 10px;
+}

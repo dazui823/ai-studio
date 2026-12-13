@@ -66,6 +66,8 @@ declare global {
       list: () => Promise<RecordItem[]>
       openInSystem: (file: string) => Promise<unknown>
       remove: (id: string) => Promise<RecordItem[]>
+      trim: (input: { id: string; startSec: number; endSec: number }) => Promise<RecordItem>
+      fix: (id: string) => Promise<RecordItem[]>
     }
   }
 }

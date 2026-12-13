@@ -1,6 +1,14 @@
 import { create } from 'zustand'
 
-export type ViewKey = '工作台' | '项目' | '素材库' | '录制' | '知识库' | '对话' | '模型设置'
+export type ViewKey =
+  | '工作台'
+  | '项目'
+  | '素材库'
+  | '录制'
+  | '剪辑'
+  | '知识库'
+  | '对话'
+  | '模型设置'
 
 interface UiState {
   view: ViewKey
@@ -17,6 +25,7 @@ const COMMAND_RULES: { match: RegExp; view: ViewKey; label: string }[] = [
   { match: /看素材|素材库|素材/, view: '素材库', label: '素材库' },
   { match: /知识库|资料库|文档库/, view: '知识库', label: '知识库' },
   { match: /录制|录屏|屏幕录制/, view: '录制', label: '录制' },
+  { match: /剪辑|剪切|剪视频|裁剪/, view: '剪辑', label: '剪辑' },
   { match: /生成方案|策划方案|方案/, view: '项目', label: '项目' },
   { match: /模型设置|设置|密钥/, view: '模型设置', label: '模型设置' }
 ]

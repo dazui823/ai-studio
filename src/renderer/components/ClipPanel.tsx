@@ -1,0 +1,310 @@
+import { useEffect, useRef, useState } from 'react'
+import type { RecordItem } from '../../main/services/record.service'
+
+function fmtTime(sec: number): string {
+  const total = Math.max(0, Math.round(sec * 10) / 10)
+  const m = Math.floor(total / 60)
+  const s = total - m * 60
+  return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`
+}
+
+function cleanError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e)
+  return raw
+    .replace(/^Error invoking remote method '[^']*':\s*/, '')
+    .replace(/^Error:\s*/, '')
+    .replace(/^(REC|FFMPEG)_[A-Z]+:/, '')
+}
+
+export default function ClipPanel() {
+  const [items, setItems] = useState<RecordItem[]>([])
+  const [activeId, setActiveId] = useState('')
+  const [duration, setDuration] = useState(0)
+  const [start, setStart] = useState(0)
+  const [end, setEnd] = useState(0)
+  const [current, setCurrent] = useState(0)
+  const [previewing, setPreviewing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [needFix, setNeedFix] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+
+  const videoRef = useRef<HTMLVideoElement>(null)
+
+  const refresh = async () => {
+    const list = await window.recordApi.list()
+    setItems(list)
+    return list
+  }
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const list = await refresh()
+        if (list.length > 0) setActiveId(list[0].id)
+      } catch (e) {
+        setErr(cleanError(e))
+      }
+    })()
+  }, [])
+
+  const active = items.find((i) => i.id === activeId) ?? null
+
+  // 换片子时用记录里的时长先兜住区间，不依赖媒体元数据是否加载成功
+  useEffect(() => {
+    const item = items.find((i) => i.id === activeId)
+    const fallback = item ? item.durationMs / 1000 : 0
+    setDuration(fallback)
+    setStart(0)
+    setEnd(fallback)
+    setCurrent(0)
+    setPreviewing(false)
+    setNeedFix(false)
+    setMsg('')
+  }, [activeId])
+
+  // 元数据真读得到以它为准，读不到就提示可修复
+  const onLoaded = () => {
+    const v = videoRef.current
+    if (!v) return
+    const d = v.duration
+    if (Number.isFinite(d) && d > 0.1) {
+      setDuration(d)
+      setEnd(d)
+      setNeedFix(false)
+    } else {
+      setNeedFix(true)
+    }
+  }
+
+  const onTimeUpdate = () => {
+    const v = videoRef.current
+    if (!v) return
+    setCurrent(v.currentTime)
+    if (previewing && v.currentTime >= end) {
+      v.pause()
+      setPreviewing(false)
+    }
+  }
+
+  const setStartHere = () => {
+    const v = videoRef.current
+    if (!v) return
+    setStart(Math.min(v.currentTime, end - 0.2))
+  }
+
+  const setEndHere = () => {
+    const v = videoRef.current
+    if (!v) return
+    setEnd(Math.max(v.currentTime, start + 0.2))
+  }
+
+  const previewClip = () => {
+    const v = videoRef.current
+    if (!v) return
+    setErr('')
+    const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : duration
+    if (!total) {
+      setErr('还没读到视频时长，先点「修复时长」')
+      return
+    }
+    const from = Math.max(0, Math.min(start, total - 0.1))
+    if (from !== start) setStart(from)
+    setPreviewing(true)
+
+    const play = () => {
+      const p = v.play()
+      if (p) {
+        p.catch((e: unknown) => {
+          setPreviewing(false)
+          setErr(`播放失败：${cleanError(e)}`)
+        })
+      }
+    }
+
+    // 正在跳转时直接 play 会被打断，等 seeked 再播；已经在那就不用等
+    if (Math.abs(v.currentTime - from) < 0.05) {
+      play()
+      return
+    }
+    v.pause()
+    let done = false
+    const onSeeked = () => {
+      if (done) return
+      done = true
+      v.removeEventListener('seeked', onSeeked)
+      play()
+    }
+    v.addEventListener('seeked', onSeeked)
+    v.currentTime = from
+    // 个别容器 seeked 不触发，兜底
+    window.setTimeout(() => {
+      if (!done) {
+        done = true
+        v.removeEventListener('seeked', onSeeked)
+        play()
+      }
+    }, 500)
+  }
+
+  const fixDuration = async () => {
+    if (!active) return
+    setBusy(true)
+    setErr('')
+    setMsg('')
+    try {
+      await window.recordApi.fix(active.id)
+      await refresh()
+      setReloadKey((k) => k + 1)
+      setNeedFix(false)
+      setMsg('时长已补齐，进度条现在能拖了')
+    } catch (e) {
+      setErr(cleanError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const doTrim = async () => {
+    if (!active) return
+    setBusy(true)
+    setErr('')
+    setMsg('')
+    try {
+      const item = await window.recordApi.trim({
+        id: active.id,
+        startSec: start,
+        endSec: end
+      })
+      setMsg(`已导出 ${item.file}（${fmtTime(item.durationMs / 1000)}）`)
+      await refresh()
+    } catch (e) {
+      setErr(cleanError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="project-page">
+      {items.length === 0 ? (
+        <div className="empty">还没有录像。先去「录制」页录一段，再回来剪。</div>
+      ) : (
+        <div className="clip-layout">
+          <section className="panel clip-list">
+            <h2>素材（{items.length}）</h2>
+            {items.map((item) => (
+              <div
+                key={item.id}
+                className={`clip-src${item.id === activeId ? ' active' : ''}`}
+                onClick={() => setActiveId(item.id)}
+              >
+                <div className="kb-item-title">{item.file.replace(/^record\//, '')}</div>
+                <div className="project-meta">
+                  {fmtTime(item.durationMs / 1000)} ·{' '}
+                  {new Date(item.createdAt).toLocaleTimeString('zh-CN')}
+                </div>
+              </div>
+            ))}
+          </section>
+
+          <section className="panel clip-stage">
+            <h2>裁剪</h2>
+            {!active ? (
+              <div className="empty">左边选一条录像。</div>
+            ) : (
+              <>
+                <video
+                  key={`${active.id}-${reloadKey}`}
+                  ref={videoRef}
+                  className="rec-video"
+                  src={`media:///${active.file.replace(/\\/g, '/')}`}
+                  controls
+                  preload="metadata"
+                  onLoadedMetadata={onLoaded}
+                  onTimeUpdate={onTimeUpdate}
+                  onError={() => {
+                    const code = videoRef.current?.error?.code ?? 0
+                    setErr(`视频加载失败（错误码 ${code}）`)
+                  }}
+                />
+
+                {needFix && (
+                  <div className="clip-warn">
+                    这个文件没写时长，进度条拖不动。
+                    <button
+                      className="btn btn-ghost"
+                      type="button"
+                      onClick={() => void fixDuration()}
+                      disabled={busy}
+                    >
+                      修复时长
+                    </button>
+                  </div>
+                )}
+
+                <div className="clip-row">
+                  <span className="clip-label">起点</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration || 0}
+                    step={0.1}
+                    value={start}
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      setStart(Math.min(v, end - 0.2))
+                    }}
+                  />
+                  <span className="clip-val">{fmtTime(start)}</span>
+                  <button className="btn btn-ghost" type="button" onClick={setStartHere}>
+                    用当前
+                  </button>
+                </div>
+
+                <div className="clip-row">
+                  <span className="clip-label">终点</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration || 0}
+                    step={0.1}
+                    value={end}
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      setEnd(Math.max(v, start + 0.2))
+                    }}
+                  />
+                  <span className="clip-val">{fmtTime(end)}</span>
+                  <button className="btn btn-ghost" type="button" onClick={setEndHere}>
+                    用当前
+                  </button>
+                </div>
+
+                <div className="clip-row clip-summary">
+                  <span>
+                    选中 {fmtTime(start)} → {fmtTime(end)}，共 {fmtTime(Math.max(0, end - start))}
+                  </span>
+                  <span className="clip-now">播放头 {fmtTime(current)}</span>
+                </div>
+
+                <div className="clip-actions">
+                  <button className="btn btn-ghost" type="button" onClick={previewClip}>
+                    预览这一段
+                  </button>
+                  <button className="btn" type="button" onClick={() => void doTrim()} disabled={busy}>
+                    {busy ? '导出中…' : '导出为新片段'}
+                  </button>
+                </div>
+
+                {msg && <div className="kb-msg">{msg}</div>}
+                {err && <div className="kb-err">{err}</div>}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}
