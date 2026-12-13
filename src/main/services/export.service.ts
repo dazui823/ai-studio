@@ -5,6 +5,8 @@ import { promises as fs } from 'node:fs'
 import { resolveMediaDir } from './paths'
 import { resolveFfmpeg, runFfmpeg } from './video.service'
 import { findRecord } from './record.service'
+import { archiveFile } from './asset.service'
+import { logInfo } from './logger.service'
 
 function tail(stderr: string): string {
   const lines = stderr.split('\n').filter((l) => l.trim())
@@ -81,6 +83,21 @@ export async function exportVertical(recordId: string, mode: VerticalMode): Prom
     await fs.rm(pick.filePath, { force: true }).catch(() => undefined)
     throw new Error(`FFMPEG_FAIL:竖屏导出失败 ${tail(r.stderr)}`)
   }
+
+  // 顺手在素材库里留一份归档副本；归档失败不影响用户已经拿到的成片
+  try {
+    await archiveFile({
+      srcAbs: pick.filePath,
+      kind: 'video',
+      origin: '竖屏导出',
+      title: `${base}-竖屏`,
+      durationMs: rec.durationMs,
+      recordId: rec.id
+    })
+  } catch (e) {
+    void logInfo('asset', `export archive failed: ${(e as Error).message}`)
+  }
+
   return pick.filePath
 }
 

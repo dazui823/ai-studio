@@ -7,6 +7,7 @@ import type { ImageRecord } from '../main/services/image.service'
 import type { UpdateEvent } from '../main/services/updater.service'
 import type { KbChunk, KbDoc, KbHit } from '../main/services/knowledge.service'
 import type { RecordItem, RecordSource } from '../main/services/record.service'
+import type { AssetItem } from '../main/services/asset.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -113,6 +114,12 @@ contextBridge.exposeInMainWorld('recordApi', {
     ipcRenderer.invoke('record:trim', input) as Promise<RecordItem>,
   fix: (id: string) => ipcRenderer.invoke('record:fix', id) as Promise<RecordItem[]>,
   concat: (ids: string[]) => ipcRenderer.invoke('record:concat', ids) as Promise<RecordItem>
+})
+
+contextBridge.exposeInMainWorld('assetApi', {
+  list: () => ipcRenderer.invoke('asset:list') as Promise<AssetItem[]>,
+  remove: (id: string) => ipcRenderer.invoke('asset:remove', id) as Promise<AssetItem[]>,
+  open: (id: string) => ipcRenderer.invoke('asset:open', id) as Promise<boolean>
 })
 
 contextBridge.exposeInMainWorld('subtitleApi', {

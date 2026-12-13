@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto'
 import { resolveMediaDir } from './paths'
 import { resolveFfmpeg, runFfmpeg } from './video.service'
 import { findRecord } from './record.service'
+import { archiveFile } from './asset.service'
+import { logInfo } from './logger.service'
 
 function tail(stderr: string): string {
   const lines = stderr.split('\n').filter((l) => l.trim())
@@ -51,7 +53,7 @@ export async function grabFrame(recordId: string, timeSec: number): Promise<stri
   }
 }
 
-/** 把渲染层画好的 PNG 存到用户选的位置。 */
+/** 把渲染层画好的 PNG 存到用户选的位置，同时在素材库留一份归档。 */
 export async function saveCover(dataUrl: string, suggested: string): Promise<string> {
   if (!dataUrl.startsWith('data:image/')) throw new Error('COVER_BAD:封面数据为空')
   const win = BrowserWindow.getFocusedWindow() ?? undefined
@@ -63,6 +65,19 @@ export async function saveCover(dataUrl: string, suggested: string): Promise<str
   if (pick.canceled || !pick.filePath) return ''
   const raw = dataUrl.replace(/^data:image\/\w+;base64,/, '')
   await fs.writeFile(pick.filePath, Buffer.from(raw, 'base64'))
+
+  // 归档失败不影响用户已经保存好的那份
+  try {
+    await archiveFile({
+      srcAbs: pick.filePath,
+      kind: 'image',
+      origin: '截帧封面',
+      title: suggested || '封面'
+    })
+  } catch (e) {
+    void logInfo('asset', `cover archive failed: ${(e as Error).message}`)
+  }
+
   return pick.filePath
 }
 

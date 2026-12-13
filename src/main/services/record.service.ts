@@ -59,6 +59,23 @@ export async function findRecord(id: string): Promise<RecordItem | null> {
   return items.find((it) => it.id === id) ?? null
 }
 
+/** 删除一条录像：同时删文件和记录，返回剩余列表。素材库复用。 */
+export async function removeRecordById(id: string): Promise<RecordItem[]> {
+  const items = await readRecords()
+  const target = items.find((i) => i.id === id)
+  if (!target) return items
+  const full = join(resolveMediaDir(), target.file)
+  try {
+    await fs.unlink(full)
+  } catch {
+    // 文件已不在就继续删记录
+  }
+  const rest = items.filter((i) => i.id !== id)
+  await writeRecords(rest)
+  void logInfo('record', `remove ${target.file}`)
+  return rest.slice().sort((a, b) => b.createdAt - a.createdAt)
+}
+
 /**
  * 必须在 app ready 之前调用：把 media:// 注册成特权协议，
  * 渲染层才能用 <video src="media:///record/xxx.webm"> 播放本地录像。
@@ -251,21 +268,7 @@ export function registerRecordIpc(): void {
     return true
   })
 
-  ipcMain.handle('record:remove', async (_e, id: string) => {
-    const items = await readRecords()
-    const target = items.find((i) => i.id === id)
-    if (!target) return items
-    const full = join(resolveMediaDir(), target.file)
-    try {
-      await fs.unlink(full)
-    } catch {
-      // 文件已不在就继续删记录
-    }
-    const rest = items.filter((i) => i.id !== id)
-    await writeRecords(rest)
-    void logInfo('record', `remove ${target.file}`)
-    return rest.slice().sort((a, b) => b.createdAt - a.createdAt)
-  })
+  ipcMain.handle('record:remove', (_e, id: string) => removeRecordById(id))
 
   // 老录像补时长：原地重写容器，让进度条可拖
   ipcMain.handle('record:fix', async (_e, id: string) => {

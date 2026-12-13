@@ -11,6 +11,7 @@ import { registerSubtitleIpc } from './services/subtitle.service'
 import { registerCoverIpc } from './services/cover.service'
 import { registerExportIpc } from './services/export.service'
 import { registerUpdaterIpc } from './services/updater.service'
+import { registerAssetIpc } from './services/asset.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 
 const createWindow = () => {
@@ -52,6 +53,7 @@ app.whenReady().then(() => {
   registerCoverIpc()
   registerExportIpc()
   registerUpdaterIpc()
+  registerAssetIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()
   app.on('activate', () => {

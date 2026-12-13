@@ -7,6 +7,7 @@ import type { ImageRecord } from '../../main/services/image.service'
 import type { UpdateEvent } from '../../main/services/updater.service'
 import type { KbChunk, KbDoc, KbHit } from '../../main/services/knowledge.service'
 import type { RecordItem, RecordSource } from '../../main/services/record.service'
+import type { AssetItem } from '../../main/services/asset.service'
 
 declare global {
   interface Window {
@@ -65,6 +66,11 @@ declare global {
       addFile: (input: { fileName: string; data: Uint8Array }) => Promise<KbDoc>
       extractFile: (input: { fileName: string; data: Uint8Array }) => Promise<{ fileName: string; text: string }>
       search: (query: string, topK?: number) => Promise<KbHit[]>
+    }
+    assetApi: {
+      list: () => Promise<AssetItem[]>
+      remove: (id: string) => Promise<AssetItem[]>
+      open: (id: string) => Promise<boolean>
     }
     recordApi: {
       sources: () => Promise<RecordSource[]>
