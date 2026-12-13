@@ -88,6 +88,10 @@ declare global {
       }>
       saveSrt: (suggestedName: string, srt: string) => Promise<string>
     }
+    coverApi: {
+      grab: (recordId: string, timeSec: number) => Promise<string>
+      save: (dataUrl: string, suggestedName: string) => Promise<string>
+    }
   }
 }
 

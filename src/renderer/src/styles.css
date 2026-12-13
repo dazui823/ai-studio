@@ -1050,3 +1050,34 @@ body {
   color: #1d2129;
   white-space: pre-wrap;
 }
+
+.clip-cover {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  background: #fafbfc;
+}
+
+.clip-cover-body {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.clip-cover-canvas {
+  width: 180px;
+  height: 320px;
+  border-radius: 6px;
+  border: 1px solid #e5e6eb;
+  background: #000;
+  flex: none;
+}
+
+.clip-cover-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}

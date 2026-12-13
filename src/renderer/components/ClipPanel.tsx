@@ -13,7 +13,60 @@ function cleanError(e: unknown): string {
   return raw
     .replace(/^Error invoking remote method '[^']*':\s*/, '')
     .replace(/^Error:\s*/, '')
-    .replace(/^(REC|FFMPEG|ASR)_[A-Z]+:/, '')
+    .replace(/^(REC|FFMPEG|ASR|COVER)_[A-Z]+:/, '')
+}
+
+/**
+ * 把帧图和标题画成竖版封面：画面铺满 + 底部黑渐变 + 白字大标题（最多三行）。
+ * 预览和导出共用这套绘制，只是画布尺寸不同。
+ */
+function drawCover(canvas: HTMLCanvasElement, img: HTMLImageElement, title: string): void {
+  const w = canvas.width
+  const h = canvas.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight)
+  const dw = img.naturalWidth * scale
+  const dh = img.naturalHeight * scale
+  ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh)
+
+  const g = ctx.createLinearGradient(0, h * 0.4, 0, h)
+  g.addColorStop(0, 'rgba(0,0,0,0)')
+  g.addColorStop(1, 'rgba(0,0,0,0.9)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, h * 0.4, w, h * 0.6)
+
+  const text = title.trim()
+  if (!text) return
+
+  const fontSize = Math.round(w * 0.082)
+  ctx.font = `700 ${fontSize}px "Microsoft YaHei", "PingFang SC", sans-serif`
+  ctx.textBaseline = 'bottom'
+  ctx.fillStyle = '#ffffff'
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'
+  ctx.shadowBlur = fontSize * 0.4
+  ctx.shadowOffsetY = fontSize * 0.06
+
+  const maxWidth = w * 0.86
+  const lines: string[] = []
+  let cur = ''
+  for (const ch of text.replace(/\s+/g, ' ')) {
+    if (cur && ctx.measureText(cur + ch).width > maxWidth) {
+      lines.push(cur)
+      cur = ch
+    } else {
+      cur += ch
+    }
+  }
+  if (cur) lines.push(cur)
+
+  const shown = lines.slice(0, 3)
+  let y = h - Math.round(h * 0.09)
+  for (let i = shown.length - 1; i >= 0; i--) {
+    ctx.fillText(shown[i], w * 0.07, y)
+    y -= fontSize * 1.35
+  }
 }
 
 export default function ClipPanel() {
@@ -31,6 +84,9 @@ export default function ClipPanel() {
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [subBusy, setSubBusy] = useState(false)
+  const [coverSrc, setCoverSrc] = useState('')
+  const [coverTitle, setCoverTitle] = useState('')
+  const [coverBusy, setCoverBusy] = useState(false)
   const [subtitle, setSubtitle] = useState<{
     srt: string
     text: string
@@ -41,6 +97,8 @@ export default function ClipPanel() {
   } | null>(null)
 
   const videoRef = useRef<HTMLVideoElement>(null)
+  const coverCanvasRef = useRef<HTMLCanvasElement>(null)
+  const coverImgRef = useRef<HTMLImageElement | null>(null)
 
   const refresh = async () => {
     const list = await window.recordApi.list()
@@ -73,7 +131,28 @@ export default function ClipPanel() {
     setNeedFix(false)
     setMsg('')
     setSubtitle(null)
+    setCoverSrc('')
+    setCoverTitle('')
   }, [activeId])
+
+  // 帧图加载完成后再画一次，尺寸变化（预览/导出）各自调用
+  useEffect(() => {
+    if (!coverSrc) return
+    const img = new Image()
+    img.onload = () => {
+      coverImgRef.current = img
+      const c = coverCanvasRef.current
+      if (c) drawCover(c, img, coverTitle)
+    }
+    img.src = coverSrc
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coverSrc])
+
+  useEffect(() => {
+    const c = coverCanvasRef.current
+    const img = coverImgRef.current
+    if (c && img) drawCover(c, img, coverTitle)
+  }, [coverTitle])
 
   // 元数据真读得到以它为准，读不到就提示可修复
   const onLoaded = () => {
@@ -194,6 +273,38 @@ export default function ClipPanel() {
       setErr(cleanError(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const grabCover = async () => {
+    if (!active || coverBusy) return
+    setCoverBusy(true)
+    setErr('')
+    try {
+      const t = videoRef.current?.currentTime ?? 0
+      const src = await window.coverApi.grab(active.id, t)
+      setCoverSrc(src)
+      setMsg(`已截取 ${fmtTime(t)} 这一帧`)
+    } catch (e) {
+      setErr(cleanError(e))
+    } finally {
+      setCoverBusy(false)
+    }
+  }
+
+  const exportCover = async () => {
+    const img = coverImgRef.current
+    if (!img || !active) return
+    try {
+      const off = document.createElement('canvas')
+      off.width = 1080
+      off.height = 1920
+      drawCover(off, img, coverTitle)
+      const base = active.file.replace(/^record\//, '').replace(/\.[^.]+$/, '')
+      const saved = await window.coverApi.save(off.toDataURL('image/png'), `${base}-cover.png`)
+      if (saved) setMsg(`封面已保存：${saved}`)
+    } catch (e) {
+      setErr(cleanError(e))
     }
   }
 
@@ -405,6 +516,48 @@ export default function ClipPanel() {
                     <div className="project-meta">上面只显示前 6 条，完整字幕点「导出 SRT」</div>
                   </div>
                 )}
+
+                <div className="clip-cover">
+                  <div className="clip-sub-head">
+                    <span>封面（竖版 1080×1920）</span>
+                    <button
+                      className="btn btn-ghost"
+                      type="button"
+                      onClick={() => void grabCover()}
+                      disabled={coverBusy || busy}
+                      title="把播放头停到想要的那一帧，再点这里"
+                    >
+                      {coverBusy ? '截帧中…' : '用当前画面'}
+                    </button>
+                  </div>
+                  {coverSrc ? (
+                    <div className="clip-cover-body">
+                      <canvas
+                        ref={coverCanvasRef}
+                        width={540}
+                        height={960}
+                        className="clip-cover-canvas"
+                      />
+                      <div className="clip-cover-side">
+                        <input
+                          className="input"
+                          placeholder="封面标题，留空就只有画面"
+                          value={coverTitle}
+                          maxLength={40}
+                          onChange={(e) => setCoverTitle(e.target.value)}
+                        />
+                        <div className="project-meta">最多三行，超出会被截掉</div>
+                        <button className="btn" type="button" onClick={() => void exportCover()}>
+                          导出封面 PNG
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="project-meta" style={{ marginTop: 6 }}>
+                      把播放头拖到想要的那一帧，点「用当前画面」
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </section>

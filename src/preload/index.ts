@@ -128,3 +128,10 @@ contextBridge.exposeInMainWorld('subtitleApi', {
   saveSrt: (suggestedName: string, srt: string) =>
     ipcRenderer.invoke('subtitle:save', suggestedName, srt) as Promise<string>
 })
+
+contextBridge.exposeInMainWorld('coverApi', {
+  grab: (recordId: string, timeSec: number) =>
+    ipcRenderer.invoke('cover:grab', recordId, timeSec) as Promise<string>,
+  save: (dataUrl: string, suggestedName: string) =>
+    ipcRenderer.invoke('cover:save', dataUrl, suggestedName) as Promise<string>
+})
