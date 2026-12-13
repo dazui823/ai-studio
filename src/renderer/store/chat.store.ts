@@ -13,6 +13,9 @@ interface ChatState {
   send: (projectId: string, text: string, images?: string[]) => Promise<void>
   cancel: (projectId: string) => void
   appendNotice: (text: string) => void
+  removeMessage: (id: string) => Promise<void>
+  regenerate: (projectId: string) => Promise<void>
+  starMessage: (id: string, starred: boolean) => Promise<void>
 }
 
 let noticeCounter = 0
@@ -52,7 +55,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         role: r.role,
         content: r.content,
         createdAt: r.createdAt,
-        status: r.status
+        status: r.status,
+        ...(r.starred ? { starred: true } : {})
       }
       if (r.images && r.images.length > 0) {
         // 历史里存的是 media 相对路径，渲染前转成 data URL。
@@ -90,6 +94,41 @@ export const useChatStore = create<ChatState>((set, get) => ({
       status: 'done'
     }
     set((s) => ({ messages: [...s.messages, notice] }))
+  },
+  removeMessage: async (id) => {
+    const res = await window.chatApi.remove(id)
+    if (res?.status !== 'ok') return
+    set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }))
+  },
+  regenerate: async (projectId) => {
+    if (get().sending) return
+    const msgs = get().messages
+    let lastUserIdx = -1
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'user') {
+        lastUserIdx = i
+        break
+      }
+    }
+    if (lastUserIdx < 0) return
+    if (msgs[lastUserIdx].images && msgs[lastUserIdx].images!.length > 0) {
+      get().appendNotice('带图片的那一轮暂不支持重答，请重新发一条')
+      return
+    }
+    // 本地先砍掉这轮的回答，界面立刻回到「等待回答」的状态
+    set({ messages: msgs.slice(0, lastUserIdx + 1), sending: true })
+    const res = await window.chatApi.regen(projectId)
+    if (res?.status !== 'done' && res?.status !== 'cancelled') {
+      set({ sending: false })
+      if (res?.status === 'unsupported') get().appendNotice('带图片的那一轮暂不支持重答')
+    }
+  },
+  starMessage: async (id, starred) => {
+    const res = await window.chatApi.star(id, starred)
+    if (res?.status !== 'ok') return
+    set((s) => ({
+      messages: s.messages.map((m) => (m.id === id ? { ...m, starred } : m))
+    }))
   }
 }))
 

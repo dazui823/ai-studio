@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -14,6 +14,8 @@ export interface ChatMessage {
   status?: 'streaming' | 'done' | 'cancelled' | 'error'
   /** 图片 data URL，仅用于渲染层即时显示，不落盘。 */
   images?: string[]
+  /** 是否被用户收藏。 */
+  starred?: boolean
 }
 
 export interface ChatRecord {
@@ -25,6 +27,8 @@ export interface ChatRecord {
   status?: ChatMessage['status']
   /** 图片相对 media 目录的路径，用于历史回显。 */
   images?: string[]
+  /** 是否被用户收藏。 */
+  starred?: boolean
 }
 
 export interface ChatEvent {
@@ -428,6 +432,80 @@ function handleCancel(_e: IpcMainInvokeEvent, projectId: string) {
   return { status: 'cancelled' }
 }
 
+async function writeAllChatRecords(all: ChatRecord[]): Promise<void> {
+  const dbDir = await resolveDbDir()
+  await fs.mkdir(dbDir, { recursive: true })
+  await fs.writeFile(join(dbDir, 'chat.json'), JSON.stringify(all, null, 2), 'utf-8')
+}
+
+/** 删除一条消息记录。删完清空该项目的内存上下文，下次从磁盘重建。 */
+export async function removeChatRecord(recordId: string): Promise<{ status: string }> {
+  const all = await readAllChatRecords()
+  const target = all.find((r) => r.id === recordId)
+  if (!target) return { status: 'missing' }
+  await writeAllChatRecords(all.filter((r) => r.id !== recordId))
+  const session = sessions.get(target.projectId)
+  if (session) session.history = []
+  return { status: 'ok' }
+}
+
+/** 收藏 / 取消收藏一条回答。 */
+export async function starChatRecord(
+  recordId: string,
+  starred: boolean
+): Promise<{ status: string }> {
+  const all = await readAllChatRecords()
+  const target = all.find((r) => r.id === recordId)
+  if (!target) return { status: 'missing' }
+  target.starred = Boolean(starred)
+  await writeAllChatRecords(all)
+  return { status: 'ok' }
+}
+
+/**
+ * 重答最后一轮：删掉最后一个用户提问及其后的回答，用同一段文字重新请求。
+ * 带图的轮次暂不支持（原问题文本会退化成「发送了 N 张图片」占位，重答没有意义）。
+ */
+async function handleRegenerate(event: IpcMainInvokeEvent, projectId: string) {
+  const all = await readAllChatRecords()
+  const mine = all.filter((r) => r.projectId === projectId)
+  let lastUserIdx = -1
+  for (let i = mine.length - 1; i >= 0; i--) {
+    if (mine[i].role === 'user') {
+      lastUserIdx = i
+      break
+    }
+  }
+  if (lastUserIdx < 0) return { status: 'empty' }
+  const lastUser = mine[lastUserIdx]
+  if (lastUser.images && lastUser.images.length > 0) return { status: 'unsupported' }
+
+  const keepIds = new Set(mine.slice(0, lastUserIdx).map((r) => r.id))
+  await writeAllChatRecords(all.filter((r) => r.projectId !== projectId || keepIds.has(r.id)))
+  const session = ensureSession(projectId)
+  session.history = []
+
+  return handleStart(event, projectId, lastUser.content, [])
+}
+
+/** 把一条回答存成 .md，走系统保存对话框让用户自己选位置。 */
+async function handleExportMessage(
+  event: IpcMainInvokeEvent,
+  payload: { name: string; content: string }
+) {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  const rawName = (payload?.name || '回答').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 60)
+  const opts = {
+    title: '导出为 Markdown',
+    defaultPath: `${rawName || '回答'}.md`,
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  }
+  const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+  if (res.canceled || !res.filePath) return { status: 'canceled' }
+  await fs.writeFile(res.filePath, payload.content ?? '', 'utf-8')
+  return { status: 'ok', path: res.filePath }
+}
+
 export function registerChatIpc() {
   ipcMain.handle('chat:start', (e, projectId: string, text: string, images?: string[]) =>
     handleStart(e, projectId, text, images)
@@ -435,5 +513,13 @@ export function registerChatIpc() {
   ipcMain.handle('chat:cancel', (_e, projectId: string) => handleCancel(_e, projectId))
   ipcMain.handle('chat:history', (_e, projectId: string) =>
     readAllChatRecords().then((all) => all.filter((r) => r.projectId === projectId))
+  )
+  ipcMain.handle('chat:remove', (_e, recordId: string) => removeChatRecord(recordId))
+  ipcMain.handle('chat:regen', (e, projectId: string) => handleRegenerate(e, projectId))
+  ipcMain.handle('chat:export', (e, payload: { name: string; content: string }) =>
+    handleExportMessage(e, payload)
+  )
+  ipcMain.handle('chat:star', (_e, recordId: string, starred: boolean) =>
+    starChatRecord(recordId, starred)
   )
 }

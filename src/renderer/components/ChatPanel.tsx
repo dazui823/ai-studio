@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { useChatStore } from '../store/chat.store'
 
 interface ChatPanelProps {
@@ -51,12 +53,16 @@ function readAsDataUrl(file: File): Promise<string> {
 }
 
 export default function ChatPanel({ projectId }: ChatPanelProps) {
-  const { messages, sending, subscribe, loadHistory, send, cancel } = useChatStore()
+  const { messages, sending, subscribe, loadHistory, send, cancel, removeMessage, regenerate, starMessage } =
+    useChatStore()
   const [text, setText] = useState('')
   const [pending, setPending] = useState<PendingImage[]>([])
   const [files, setFiles] = useState<PendingFile[]>([])
   const [hint, setHint] = useState('')
   const [preview, setPreview] = useState('')
+  const [copiedId, setCopiedId] = useState('')
+  const [quote, setQuote] = useState('')
+  const [onlyStarred, setOnlyStarred] = useState(false)
   const previewAt = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -166,15 +172,26 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
   const handleSend = async () => {
     const value = text.trim()
     if (sending) return
-    if (!value && pending.length === 0 && files.length === 0) return
+    if (!value && pending.length === 0 && files.length === 0 && !quote) return
     const images = pending.map((p) => p.dataUrl)
-    const attach = files
-      .map((f) => `【附件：${f.name}】${f.truncated ? `（原文 ${f.chars} 字，已截断）` : ''}\n${f.text}`)
-      .join('\n\n')
+    const blocks: string[] = []
+    if (files.length > 0) {
+      blocks.push(
+        files
+          .map(
+            (f) =>
+              `【附件：${f.name}】${f.truncated ? `（原文 ${f.chars} 字，已截断）` : ''}\n${f.text}`
+          )
+          .join('\n\n')
+      )
+    }
+    if (quote) blocks.push(`【引用：上一条回答】\n${quote}`)
+    const attach = blocks.join('\n\n')
     const payload = attach ? `${attach}${ATTACH_SEP}${value}` : value
     setText('')
     setPending([])
     setFiles([])
+    setQuote('')
     setHint('')
     await send(projectId, payload, images)
   }
@@ -183,19 +200,64 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
     setFiles((prev) => prev.filter((f) => f.id !== id))
   }
 
+  const copyMessage = async (id: string, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content)
+      setCopiedId(id)
+      window.setTimeout(() => setCopiedId((cur) => (cur === id ? '' : cur)), 1500)
+    } catch {
+      setHint('复制失败，系统剪贴板不可用')
+    }
+  }
+
+  const exportMessage = async (content: string) => {
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const name = `回答-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`
+    try {
+      const res = await window.chatApi.exportMd({ name, content })
+      if (res.status === 'ok') setHint(`已导出到 ${res.path}`)
+    } catch (err) {
+      setHint(`导出失败：${(err as Error).message}`)
+    }
+  }
+
+  /** 只有最后一条助手消息能给「重答」按钮。 */
+  const lastAssistantId = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant' && messages[i].status === 'done') return messages[i].id
+    }
+    return ''
+  })()
+
   const removePending = (id: string) => {
     setPending((prev) => prev.filter((p) => p.id !== id))
   }
 
+  const shown = onlyStarred ? messages.filter((m) => m.starred) : messages
+  const starredCount = messages.filter((m) => m.starred).length
+
   return (
     <div className="chat-panel">
+      <div className="chat-toolbar">
+        <label className="chat-filter">
+          <input
+            type="checkbox"
+            checked={onlyStarred}
+            onChange={(e) => setOnlyStarred(e.target.checked)}
+          />
+          只看收藏（{starredCount}）
+        </label>
+      </div>
       <div className="chat-list" ref={listRef}>
-        {messages.length === 0 && (
+        {shown.length === 0 && (
           <div className="empty">
-            开始对话。可以直接 Ctrl+V 粘贴截图，点「图片」选图，或点「文件」挂 txt / md / pdf / docx。
+            {onlyStarred
+              ? '这个项目还没有收藏的回答。点回答下方的「收藏」标记一条。'
+              : '开始对话。可以直接 Ctrl+V 粘贴截图，点「图片」选图，或点「文件」挂 txt / md / pdf / docx。'}
           </div>
         )}
-        {messages.map((m) => {
+        {shown.map((m) => {
           const { attach, body } = splitContent(m.content || '')
           return (
             <div key={m.id} className={`chat-msg ${m.role}`}>
@@ -216,15 +278,58 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
                 )}
                 {attach && <div className="chat-attach">{attach}</div>}
                 {body || m.status === 'streaming' ? (
-                  <div className="chat-text">
-                    {body}
+                  <div className={`chat-text${m.role === 'assistant' ? ' md' : ''}`}>
+                    {m.role === 'assistant' ? (
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{body}</ReactMarkdown>
+                    ) : (
+                      body
+                    )}
                     {m.status === 'streaming' ? '…' : ''}
                   </div>
                 ) : null}
               </div>
               <div className="chat-meta">
-                {m.role === 'user' ? '我' : '助手'}
-                {m.status ? ` · ${m.status}` : ''}
+                <span>
+                  {m.role === 'user' ? '我' : '助手'}
+                  {m.status ? ` · ${m.status}` : ''}
+                </span>
+                {m.role === 'assistant' && m.status === 'done' && (
+                  <span className="chat-ops">
+                    <button type="button" onClick={() => void copyMessage(m.id, body)}>
+                      {copiedId === m.id ? '已复制' : '复制'}
+                    </button>
+                    {m.id === lastAssistantId && (
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => void regenerate(projectId)}
+                        title="用同一个问题让模型重新回答"
+                      >
+                        重答
+                      </button>
+                    )}
+                    <button type="button" onClick={() => void exportMessage(body)}>
+                      导出
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void setQuote(body)}
+                      title="把这条回答引用进下一条提问"
+                    >
+                      追问
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void starMessage(m.id, !m.starred)}
+                      title="收藏这条回答，可用顶部「只看收藏」筛出来"
+                    >
+                      {m.starred ? '已收藏' : '收藏'}
+                    </button>
+                    <button type="button" onClick={() => void removeMessage(m.id)}>
+                      删除
+                    </button>
+                  </span>
+                )}
               </div>
             </div>
           )
@@ -256,6 +361,15 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
               </button>
             </div>
           ))}
+        </div>
+      )}
+      {quote && (
+        <div className="chat-quote">
+          <span className="chat-quote-tag">引用上一条回答</span>
+          <span className="chat-quote-text">{quote.slice(0, 60).replace(/\s+/g, ' ')}…</span>
+          <button type="button" onClick={() => setQuote('')} title="取消引用">
+            ×
+          </button>
         </div>
       )}
       {hint && <div className="chat-hint">{hint}</div>}

@@ -30,6 +30,14 @@ contextBridge.exposeInMainWorld('chatApi', {
   cancel: (projectId: string) => ipcRenderer.invoke('chat:cancel', projectId),
   history: (projectId: string) =>
     ipcRenderer.invoke('chat:history', projectId) as Promise<import('../main/services/chat.service').ChatRecord[]>,
+  remove: (recordId: string) =>
+    ipcRenderer.invoke('chat:remove', recordId) as Promise<{ status: string }>,
+  regen: (projectId: string) =>
+    ipcRenderer.invoke('chat:regen', projectId) as Promise<{ status: string }>,
+  exportMd: (payload: { name: string; content: string }) =>
+    ipcRenderer.invoke('chat:export', payload) as Promise<{ status: string; path?: string }>,
+  star: (recordId: string, starred: boolean) =>
+    ipcRenderer.invoke('chat:star', recordId, starred) as Promise<{ status: string }>,
   onEvent: (cb: (payload: ChatEvent) => void) => {
     const handler = (_e: unknown, payload: ChatEvent) => cb(payload)
     ipcRenderer.on('chat:event', handler)

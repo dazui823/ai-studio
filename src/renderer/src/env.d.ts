@@ -20,6 +20,10 @@ declare global {
       start: (projectId: string, text: string, images?: string[]) => Promise<unknown>
       cancel: (projectId: string) => Promise<unknown>
       history: (projectId: string) => Promise<ChatRecord[]>
+      remove: (recordId: string) => Promise<{ status: string }>
+      regen: (projectId: string) => Promise<{ status: string }>
+      exportMd: (payload: { name: string; content: string }) => Promise<{ status: string; path?: string }>
+      star: (recordId: string, starred: boolean) => Promise<{ status: string }>
       onEvent: (cb: (payload: ChatEvent) => void) => () => void
     }
     planApi: {
