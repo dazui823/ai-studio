@@ -370,6 +370,47 @@ export async function addDocumentFromFile(input: {
   return addDocument({ fileName, text })
 }
 
+/** 对话挂附件时接受的纯文本类扩展名。 */
+const TEXT_EXTS = new Set([
+  'txt',
+  'md',
+  'markdown',
+  'log',
+  'csv',
+  'json',
+  'jsonl',
+  'yml',
+  'yaml',
+  'xml',
+  'html',
+  'htm'
+])
+
+/**
+ * 对话附件抽取：只出正文，不入知识库。
+ * 纯文本按 UTF-8 解码，pdf / docx 复用上面的 extractText。
+ */
+export async function extractFileText(input: {
+  fileName: string
+  data: Uint8Array
+}): Promise<{ fileName: string; text: string }> {
+  const fileName = (input.fileName || '').trim()
+  const dot = fileName.lastIndexOf('.')
+  const ext = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : ''
+  if (!input.data || input.data.byteLength === 0) throw new Error('KB_EMPTY:文件是空的')
+
+  let text = ''
+  if (ext === 'pdf' || ext === 'docx') {
+    text = await extractText(Buffer.from(input.data), ext)
+  } else if (ext === '' || TEXT_EXTS.has(ext)) {
+    text = Buffer.from(input.data).toString('utf8')
+  } else {
+    throw new Error(`KB_TYPE:对话里能挂 txt / md / csv / json / log / pdf / docx，.${ext} 不行`)
+  }
+  if (!text.trim()) throw new Error('KB_EMPTY:这份文件里抽不到文字（扫描版 PDF 需要 OCR，暂不支持）')
+  return { fileName, text }
+}
+
 export function registerKnowledgeIpc(): void {
   ipcMain.handle('kb:list', () => listDocs())
   ipcMain.handle('kb:chunks', (_e, docId: string) => listChunks(docId))
@@ -380,6 +421,9 @@ export function registerKnowledgeIpc(): void {
   ipcMain.handle('kb:remove', (_e, docId: string) => removeDocument(docId))
   ipcMain.handle('kb:addFile', (_e, input: { fileName: string; data: Uint8Array }) =>
     addDocumentFromFile(input)
+  )
+  ipcMain.handle('kb:extractFile', (_e, input: { fileName: string; data: Uint8Array }) =>
+    extractFileText(input)
   )
   ipcMain.handle('kb:search', (_e, query: string, topK?: number) =>
     searchKnowledge(query, typeof topK === 'number' ? topK : DEFAULT_TOP_K)

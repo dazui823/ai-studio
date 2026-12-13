@@ -322,6 +322,66 @@ body {
   font-size: 12px;
 }
 
+.chat-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 6px;
+  background: #f7f8fa;
+  font-size: 12px;
+}
+
+.chat-file-name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1d2129;
+}
+
+.chat-file-meta {
+  color: #86909c;
+  flex-shrink: 0;
+}
+
+.chat-file-item button {
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: #86909c;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-file-item button:hover {
+  color: #f53f3f;
+}
+
+.chat-attach {
+  max-height: 220px;
+  overflow: auto;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid #c9cdd4;
+  background: #f7f8fa;
+  border-radius: 4px;
+  color: #4e5969;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .plan-card {
   border: 1px solid #e5e6eb;
   border-radius: 10px;

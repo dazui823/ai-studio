@@ -87,6 +87,8 @@ contextBridge.exposeInMainWorld('kbApi', {
   remove: (docId: string) => ipcRenderer.invoke('kb:remove', docId) as Promise<KbDoc[]>,
   addFile: (input: { fileName: string; data: Uint8Array }) =>
     ipcRenderer.invoke('kb:addFile', input) as Promise<KbDoc>,
+  extractFile: (input: { fileName: string; data: Uint8Array }) =>
+    ipcRenderer.invoke('kb:extractFile', input) as Promise<{ fileName: string; text: string }>,
   search: (query: string, topK?: number) =>
     ipcRenderer.invoke('kb:search', query, topK) as Promise<KbHit[]>
 })

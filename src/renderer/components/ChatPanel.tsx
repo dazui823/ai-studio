@@ -8,9 +8,35 @@ interface ChatPanelProps {
 /** 单条消息最多带图数量，与主进程 MAX_IMAGES 保持一致。 */
 const MAX_IMAGES = 4
 
+/** 单条消息最多挂几个文件。 */
+const MAX_FILES = 3
+/** 单个文件体积上限，和知识库导入保持一致。 */
+const MAX_FILE_BYTES = 20 * 1024 * 1024
+/** 单个文件注入对话的字数上限，防止撑爆上下文。 */
+const MAX_ATTACH_CHARS = 12000
+/** 附件区与用户正文的分隔符，渲染时据此拆开。 */
+const ATTACH_SEP = '\n\n----\n\n'
+
+const FILE_ACCEPT = '.txt,.md,.markdown,.log,.csv,.json,.pdf,.docx'
+
 interface PendingImage {
   id: string
   dataUrl: string
+}
+
+interface PendingFile {
+  id: string
+  name: string
+  text: string
+  chars: number
+  truncated: boolean
+}
+
+/** 把消息拆成「附件正文」和「用户输入」两段。 */
+function splitContent(content: string): { attach: string; body: string } {
+  const idx = content.lastIndexOf(ATTACH_SEP)
+  if (idx < 0) return { attach: '', body: content }
+  return { attach: content.slice(0, idx), body: content.slice(idx + ATTACH_SEP.length) }
 }
 
 let pendingSeq = 0
@@ -28,16 +54,19 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
   const { messages, sending, subscribe, loadHistory, send, cancel } = useChatStore()
   const [text, setText] = useState('')
   const [pending, setPending] = useState<PendingImage[]>([])
+  const [files, setFiles] = useState<PendingFile[]>([])
   const [hint, setHint] = useState('')
   const [preview, setPreview] = useState('')
   const previewAt = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const docRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     subscribe()
     void loadHistory(projectId)
     setPending([])
+    setFiles([])
     setHint('')
   }, [subscribe, loadHistory, projectId])
 
@@ -82,6 +111,44 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
     setPending((prev) => [...prev, ...next])
   }
 
+  const addFiles = async (picked: File[]) => {
+    if (picked.length === 0) return
+    const room = MAX_FILES - files.length
+    if (room <= 0) {
+      setHint(`单条消息最多 ${MAX_FILES} 个文件`)
+      return
+    }
+    const list = picked.slice(0, room)
+    if (picked.length > room) setHint(`最多 ${MAX_FILES} 个，只带上前 ${room} 个`)
+    else setHint('')
+
+    for (const f of list) {
+      if (f.size > MAX_FILE_BYTES) {
+        setHint(`${f.name} 超过 20MB，换个小点的`)
+        continue
+      }
+      try {
+        const data = new Uint8Array(await f.arrayBuffer())
+        const res = await window.kbApi.extractFile({ fileName: f.name, data })
+        const full = res.text.trim()
+        const truncated = full.length > MAX_ATTACH_CHARS
+        const body = truncated ? full.slice(0, MAX_ATTACH_CHARS) : full
+        setFiles((prev) => [
+          ...prev,
+          {
+            id: `f-${Date.now()}-${pendingSeq++}`,
+            name: res.fileName || f.name,
+            text: body,
+            chars: full.length,
+            truncated
+          }
+        ])
+      } catch (err) {
+        setHint(`${f.name}：${(err as Error).message.replace(/^KB_[A-Z]+:/, '')}`)
+      }
+    }
+  }
+
   const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
     const files: File[] = []
     for (const item of Array.from(e.clipboardData.items)) {
@@ -99,12 +166,21 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
   const handleSend = async () => {
     const value = text.trim()
     if (sending) return
-    if (!value && pending.length === 0) return
+    if (!value && pending.length === 0 && files.length === 0) return
     const images = pending.map((p) => p.dataUrl)
+    const attach = files
+      .map((f) => `【附件：${f.name}】${f.truncated ? `（原文 ${f.chars} 字，已截断）` : ''}\n${f.text}`)
+      .join('\n\n')
+    const payload = attach ? `${attach}${ATTACH_SEP}${value}` : value
     setText('')
     setPending([])
+    setFiles([])
     setHint('')
-    await send(projectId, value, images)
+    await send(projectId, payload, images)
+  }
+
+  const removeFile = (id: string) => {
+    setFiles((prev) => prev.filter((f) => f.id !== id))
   }
 
   const removePending = (id: string) => {
@@ -116,39 +192,43 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
       <div className="chat-list" ref={listRef}>
         {messages.length === 0 && (
           <div className="empty">
-            开始对话。可以直接 Ctrl+V 粘贴截图，或点「图片」选文件。
+            开始对话。可以直接 Ctrl+V 粘贴截图，点「图片」选图，或点「文件」挂 txt / md / pdf / docx。
           </div>
         )}
-        {messages.map((m) => (
-          <div key={m.id} className={`chat-msg ${m.role}`}>
-            <div className="chat-bubble">
-              {m.images && m.images.length > 0 && (
-                <div className="chat-images">
-                  {m.images.map((src, i) => (
-                    <img
-                      key={i}
-                      src={src}
-                      alt={`图片${i + 1}`}
-                      className="chat-image"
-                      title="点击查看大图"
-                      onClick={() => openPreview(src)}
-                    />
-                  ))}
-                </div>
-              )}
-              {m.content || m.status === 'streaming' ? (
-                <div className="chat-text">
-                  {m.content}
-                  {m.status === 'streaming' ? '…' : ''}
-                </div>
-              ) : null}
+        {messages.map((m) => {
+          const { attach, body } = splitContent(m.content || '')
+          return (
+            <div key={m.id} className={`chat-msg ${m.role}`}>
+              <div className="chat-bubble">
+                {m.images && m.images.length > 0 && (
+                  <div className="chat-images">
+                    {m.images.map((src, i) => (
+                      <img
+                        key={i}
+                        src={src}
+                        alt={`图片${i + 1}`}
+                        className="chat-image"
+                        title="点击查看大图"
+                        onClick={() => openPreview(src)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {attach && <div className="chat-attach">{attach}</div>}
+                {body || m.status === 'streaming' ? (
+                  <div className="chat-text">
+                    {body}
+                    {m.status === 'streaming' ? '…' : ''}
+                  </div>
+                ) : null}
+              </div>
+              <div className="chat-meta">
+                {m.role === 'user' ? '我' : '助手'}
+                {m.status ? ` · ${m.status}` : ''}
+              </div>
             </div>
-            <div className="chat-meta">
-              {m.role === 'user' ? '我' : '助手'}
-              {m.status ? ` · ${m.status}` : ''}
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {pending.length > 0 && (
@@ -157,6 +237,21 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
             <div className="chat-pending-item" key={p.id}>
               <img src={p.dataUrl} alt="待发送图片" />
               <button type="button" onClick={() => removePending(p.id)} title="移除">
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {files.length > 0 && (
+        <div className="chat-files">
+          {files.map((f) => (
+            <div className="chat-file-item" key={f.id} title={f.name}>
+              <span className="chat-file-name">{f.name}</span>
+              <span className="chat-file-meta">
+                {f.chars} 字{f.truncated ? '（已截断）' : ''}
+              </span>
+              <button type="button" onClick={() => removeFile(f.id)} title="移除">
                 ×
               </button>
             </div>
@@ -173,8 +268,20 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
           multiple
           hidden
           onChange={(e) => {
-            const files = Array.from(e.target.files ?? [])
-            void addImages(files)
+            const picked = Array.from(e.target.files ?? [])
+            void addImages(picked)
+            e.target.value = ''
+          }}
+        />
+        <input
+          ref={docRef}
+          type="file"
+          accept={FILE_ACCEPT}
+          multiple
+          hidden
+          onChange={(e) => {
+            const picked = Array.from(e.target.files ?? [])
+            void addFiles(picked)
             e.target.value = ''
           }}
         />
@@ -186,6 +293,15 @@ export default function ChatPanel({ projectId }: ChatPanelProps) {
           title="选择图片（也可以直接 Ctrl+V 粘贴截图）"
         >
           图片
+        </button>
+        <button
+          className="btn btn-ghost"
+          type="button"
+          onClick={() => docRef.current?.click()}
+          disabled={sending}
+          title="挂文件：txt / md / csv / json / log / pdf / docx，正文会随消息发给模型"
+        >
+          文件
         </button>
         <input
           className="input"
