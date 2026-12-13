@@ -13,6 +13,13 @@ import { registerExportIpc } from './services/export.service'
 import { registerUpdaterIpc } from './services/updater.service'
 import { registerAssetIpc } from './services/asset.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
+import {
+  attachChildProcessLogging,
+  attachRendererRecovery,
+  markCleanExit,
+  markRunning,
+  notifyLastCrash
+} from './services/crash.service'
 
 const createWindow = () => {
   const win = new BrowserWindow({
@@ -34,13 +41,19 @@ const createWindow = () => {
   } else {
     win.loadFile(join(__dirname, '../renderer/index.html'))
   }
+
+  // 渲染进程崩了自动救回来；上次异常退出则提示一句
+  attachRendererRecovery(win)
+  notifyLastCrash(win)
 }
 
 // media:// 必须在 app ready 之前注册为特权协议
 registerMediaSchemePrivileges()
 
 app.whenReady().then(() => {
+  void markRunning()
   attachProcessHandlers()
+  attachChildProcessLogging()
   registerLoggerIpc()
   registerDbIpc()
   registerChatIpc()
@@ -63,4 +76,8 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  markCleanExit()
 })
