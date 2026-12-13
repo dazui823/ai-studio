@@ -1294,3 +1294,271 @@ body {
   flex: 1;
   min-width: 0;
 }
+
+/* ===================== 账本（3.1-M1） ===================== */
+.ledger-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ledger-head h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.ledger-sub {
+  color: #86909c;
+  font-size: 13px;
+}
+
+.ledger-import-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ledger-import-card {
+  background: #ffffff;
+  border: 1px solid #e5e6eb;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ledger-import-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ledger-import-hint {
+  color: #86909c;
+  font-size: 12px;
+  line-height: 1.6;
+  flex: 1;
+}
+
+.ledger-report {
+  background: #f7f8fa;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ledger-report > span {
+  color: #4e5969;
+}
+
+.ledger-warn-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #b26000;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ledger-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+
+.ledger-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ledger-split span {
+  color: #86909c;
+  font-size: 12px;
+}
+
+.ledger-split b {
+  font-size: 17px;
+  color: #1d2129;
+}
+
+.ledger-note {
+  margin-top: 10px;
+  color: #86909c;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ledger-table th,
+.ledger-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #f2f3f5;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ledger-table th:first-child,
+.ledger-table td:first-child,
+.ledger-table th:nth-child(2),
+.ledger-table td:nth-child(2) {
+  text-align: left;
+}
+
+.ledger-table th {
+  color: #86909c;
+  font-weight: 500;
+  background: #fafbfc;
+}
+
+.ledger-owe {
+  color: #f53f3f;
+  font-weight: 600;
+}
+
+.ledger-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.ledger-counts b {
+  color: #165dff;
+  font-size: 16px;
+}
+
+/* ===================== 首页看板（3.1-M2） ===================== */
+.dash-hero {
+  display: flex;
+  gap: 16px;
+  padding: 24px 26px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #165dff 0%, #3c6df0 45%, #6a5cf0 100%);
+  color: #ffffff;
+}
+
+.dash-hero-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dash-date {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.dash-big {
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+
+.dash-label {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.dash-hero-sub {
+  display: flex;
+  gap: 18px;
+  margin-top: 10px;
+  font-size: 13px;
+  opacity: 0.92;
+}
+
+.dash-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  padding: 5px 9px;
+  align-self: flex-start;
+}
+
+.dash-hero-side {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-mini {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dash-mini span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.dash-mini b {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.dash-mini em {
+  font-style: normal;
+  font-size: 11px;
+  opacity: 0.75;
+  line-height: 1.5;
+}
+
+.dash-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-alert {
+  border-radius: 10px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.6;
+  border-left: 3px solid;
+}
+
+.dash-alert strong {
+  font-size: 13.5px;
+}
+
+.dash-alert.danger {
+  background: #fff1f0;
+  border-color: #f53f3f;
+  color: #a8071a;
+}
+
+.dash-alert.warn {
+  background: #fff7e8;
+  border-color: #ff7d00;
+  color: #b26000;
+}
+
+.dash-note {
+  color: #86909c;
+  font-size: 12px;
+  line-height: 1.7;
+}

@@ -1,0 +1,467 @@
+import { ipcMain, dialog } from 'electron'
+import ExcelJS from 'exceljs'
+import { basename } from 'node:path'
+import {
+  readLedger,
+  writeLedger,
+  type LedgerData,
+  type OpeningBalance,
+  type PayKind,
+  type PurchaseItem,
+  type QuoteItem,
+  type SalesDay
+} from './ledger.service'
+import { logInfo } from './logger.service'
+
+/**
+ * Excel 导入（3.1-M1）
+ *
+ * 只读原文件，一个字节都不写回。导入是幂等的：
+ * - 销售按日期覆盖（一天一条）
+ * - 进货按 日期+类型+供货商 覆盖
+ * - 上月余欠按 月份+类型+供货商 覆盖
+ * - 报价按 分类+品项+规格 覆盖
+ * 同一个文件重复导入不会翻倍。
+ */
+
+export type ImportKind = 'income' | 'expense' | 'quotes'
+
+export interface ImportReport {
+  kind: ImportKind
+  file: string
+  sales: number
+  purchases: number
+  openings: number
+  quotes: number
+  warnings: string[]
+}
+
+/** 支出表里 sheet 名 → 支出类型 */
+const EXPENSE_SHEETS: { name: string; kind: PayKind }[] = [
+  { name: '厨房供货商账单①', kind: '食材' },
+  { name: '厨房供货商账单②', kind: '食材' },
+  { name: '前厅供货商账单', kind: '酒水' },
+  { name: '消耗成本', kind: '消耗' },
+  { name: '工资', kind: '工资' },
+  { name: '餐具', kind: '餐具' }
+]
+
+/** 这些表头不是供货商，跳过 */
+const NOT_SUPPLIER = new Set([
+  '日期',
+  '当日合计',
+  '当月累计',
+  '结算总额',
+  '总计',
+  '结算'
+])
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function fmtUTC(d: Date): string {
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`
+}
+
+/** 单元格 → 日期字符串（YYYY-MM-DD），认不出返回 null。 */
+function cellDate(cell: ExcelJS.Cell | undefined): string | null {
+  if (!cell) return null
+  const v = cell.value as unknown
+  if (v instanceof Date) {
+    return fmtUTC(v)
+  }
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    // Excel 1900 日期序列号
+    const ms = Math.round((v - 25569) * 86400 * 1000)
+    return fmtUTC(new Date(ms))
+  }
+  const t = cell.text?.trim() ?? ''
+  const m = t.match(/(\d{4})[-/年.](\d{1,2})[-/月.](\d{1,2})/)
+  if (m) return `${m[1]}-${pad2(Number(m[2]))}-${pad2(Number(m[3]))}`
+  return null
+}
+
+function cellText(cell: ExcelJS.Cell | undefined): string {
+  if (!cell) return ''
+  // 合并单元格的从属格有时会带着坏掉的 master，cell.text 会抛 null.toString
+  try {
+    return (cell.text ?? '').trim()
+  } catch {
+    const v = cell.value as unknown
+    if (v == null) return ''
+    if (typeof v === 'string') return v.trim()
+    if (typeof v === 'number') return String(v)
+    const rich = v as { richText?: { text: string }[]; result?: unknown }
+    if (Array.isArray(rich.richText)) return rich.richText.map((t) => t.text).join('').trim()
+    if (rich.result != null) return String(rich.result).trim()
+    return ''
+  }
+}
+
+/** 单元格 → 数字，空/文字/“待定”都返回 0。 */
+function cellNum(cell: ExcelJS.Cell | undefined): number {
+  if (!cell) return 0
+  const v = cell.value as unknown
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (typeof v === 'string') {
+    const cleaned = v.replace(/[,\s，¥￥元]/g, '')
+    const n = Number.parseFloat(cleaned)
+    return Number.isFinite(n) ? n : 0
+  }
+  if (v && typeof v === 'object' && 'result' in (v as Record<string, unknown>)) {
+    const r = (v as { result?: unknown }).result
+    if (typeof r === 'number' && Number.isFinite(r)) return r
+    if (typeof r === 'string') {
+      const n = Number.parseFloat(r.replace(/[,\s，¥￥元]/g, ''))
+      return Number.isFinite(n) ? n : 0
+    }
+  }
+  return 0
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100
+}
+
+function shortHash(s: string): string {
+  let h = 5381
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
+  return Math.abs(h).toString(36)
+}
+
+/* ------------------------------ 收入表 ------------------------------ */
+
+interface IncomeParse {
+  sales: SalesDay[]
+  warnings: string[]
+}
+
+function parseIncome(ws: ExcelJS.Worksheet): IncomeParse {
+  const warnings: string[] = []
+  const head = ws.getRow(2)
+  const c1 = cellText(head.getCell(1))
+  const c15 = cellText(head.getCell(15))
+  if (c1 !== '日期' || c15 !== '餐饮') {
+    throw new Error(
+      `收入表结构对不上：第 2 行第 1 列应为「日期」、第 15 列应为「餐饮」，实际是「${c1}」「${c15}」。` +
+        `表格改过列位置就会这样，我不猜列，请把表头恢复或告诉我新结构。`
+    )
+  }
+
+  const sales: SalesDay[] = []
+  const now = Date.now()
+  for (let r = 4; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r)
+    const date = cellDate(row.getCell(1))
+    if (!date) continue
+    const inflow = {
+      wechat: cellNum(row.getCell(2)),
+      alipay: cellNum(row.getCell(3)),
+      cash: cellNum(row.getCell(4))
+    }
+    const outflow = {
+      wechat: cellNum(row.getCell(6)),
+      alipay: cellNum(row.getCell(7)),
+      cash: cellNum(row.getCell(8))
+    }
+    const balance = {
+      wechat: cellNum(row.getCell(10)),
+      alipay: cellNum(row.getCell(11)),
+      cash: cellNum(row.getCell(12))
+    }
+    const dining = cellNum(row.getCell(15))
+    const lodging = cellNum(row.getCell(16))
+    const banquet = cellNum(row.getCell(17))
+
+    // 全空行跳过（有些月份末尾留了空白日）
+    const allZero =
+      dining === 0 &&
+      lodging === 0 &&
+      banquet === 0 &&
+      inflow.wechat === 0 &&
+      inflow.alipay === 0 &&
+      inflow.cash === 0 &&
+      outflow.wechat === 0 &&
+      outflow.alipay === 0 &&
+      outflow.cash === 0 &&
+      balance.wechat === 0 &&
+      balance.alipay === 0 &&
+      balance.cash === 0
+    if (allZero) continue
+
+    sales.push({
+      id: `sale-${date}`,
+      date,
+      dining: round2(dining),
+      lodging: round2(lodging),
+      banquet: round2(banquet),
+      discount: round2(cellNum(row.getCell(19))),
+      hospitality: round2(cellNum(row.getCell(20))),
+      feeOther: round2(cellNum(row.getCell(21))),
+      inflow,
+      outflow,
+      balance,
+      source: '导入',
+      updatedAt: now
+    })
+  }
+  if (sales.length === 0) warnings.push('收入表里没读到任何有数据的日期行。')
+  return { sales, warnings }
+}
+
+/* ------------------------------ 支出表 ------------------------------ */
+
+interface ExpenseParse {
+  purchases: PurchaseItem[]
+  openings: OpeningBalance[]
+  warnings: string[]
+}
+
+function parseExpenseSheet(
+  ws: ExcelJS.Worksheet,
+  kind: PayKind,
+  month: string,
+  out: ExpenseParse
+): void {
+  const head = ws.getRow(2)
+  const suppliers: { name: string; amountCol: number }[] = []
+  let prevName = ''
+  for (let c = 2; c <= head.cellCount; c++) {
+    const cell = head.getCell(c)
+    // 供货商名常跨两列合并，从属格会重复返回同一个名字，跳过
+    if (cell.isMerged && cell.master && cell.master.address !== cell.address) continue
+    const t = cellText(cell)
+    if (!t || NOT_SUPPLIER.has(t)) {
+      prevName = ''
+      continue
+    }
+    // 兜底：没标合并但连着两格同名，也当同一家
+    if (t === prevName) continue
+    suppliers.push({ name: t, amountCol: c })
+    prevName = t
+  }
+  if (suppliers.length === 0) {
+    out.warnings.push(`「${ws.name}」第 2 行没认到供货商名，整张跳过。`)
+    return
+  }
+
+  // 第 3 行：上月余欠
+  const row3 = ws.getRow(3)
+  const label3 = cellText(row3.getCell(1))
+  if (label3.includes('余欠')) {
+    for (const s of suppliers) {
+      const v = cellNum(row3.getCell(s.amountCol))
+      if (v === 0) continue
+      out.openings.push({
+        id: `open-${month}-${kind}-${s.name}`,
+        month,
+        kind,
+        supplier: s.name,
+        amount: round2(v)
+      })
+    }
+  }
+
+  const now = Date.now()
+  for (let r = 4; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r)
+    const date = cellDate(row.getCell(1))
+    if (!date) continue
+    for (const s of suppliers) {
+      const amount = round2(cellNum(row.getCell(s.amountCol)))
+      const settle = round2(cellNum(row.getCell(s.amountCol + 1)))
+      if (amount === 0 && settle === 0) continue
+      out.purchases.push({
+        id: `pur-${date}-${kind}-${s.name}`,
+        date,
+        kind,
+        supplier: s.name,
+        amount,
+        settle,
+        source: '导入',
+        updatedAt: now
+      })
+    }
+  }
+}
+
+function parseExpense(wb: ExcelJS.Workbook): ExpenseParse {
+  const out: ExpenseParse = { purchases: [], openings: [], warnings: [] }
+
+  // 月份从第一个能认出的日期推断
+  let month = ''
+  const first = wb.worksheets.find((w) => EXPENSE_SHEETS.some((s) => s.name === w.name))
+  if (first) {
+    for (let r = 4; r <= Math.min(first.rowCount, 12); r++) {
+      const d = cellDate(first.getRow(r).getCell(1))
+      if (d) {
+        month = d.slice(0, 7)
+        break
+      }
+    }
+  }
+  if (!month) month = new Date().toISOString().slice(0, 7)
+
+  for (const cfg of EXPENSE_SHEETS) {
+    const ws = wb.getWorksheet(cfg.name)
+    if (!ws) {
+      out.warnings.push(`支出表里没有「${cfg.name}」这张 sheet，跳过。`)
+      continue
+    }
+    parseExpenseSheet(ws, cfg.kind, month, out)
+  }
+
+  const skipped = wb.worksheets
+    .map((w) => w.name)
+    .filter((n) => !EXPENSE_SHEETS.some((s) => s.name === n) && n !== '贷款记录')
+  if (skipped.length) out.warnings.push(`这些 sheet 结构不认识，未导入：${skipped.join('、')}`)
+  if (wb.getWorksheet('贷款记录')) {
+    out.warnings.push('「贷款记录」暂未入库（借款/还款不属于进货，M2 单独做），本轮跳过。')
+  }
+  return out
+}
+
+/* ------------------------------ 报价表 ------------------------------ */
+
+interface QuoteParse {
+  quotes: QuoteItem[]
+  warnings: string[]
+}
+
+function parseQuotes(wb: ExcelJS.Workbook): QuoteParse {
+  const warnings: string[] = []
+  let ws = wb.getWorksheet('1-比价明细')
+  if (!ws) ws = wb.worksheets[0]
+
+  let headerRow = 0
+  for (let r = 1; r <= Math.min(ws.rowCount, 10); r++) {
+    if (cellText(ws.getRow(r).getCell(1)) === '品项名称') {
+      headerRow = r
+      break
+    }
+  }
+  if (!headerRow) {
+    throw new Error(
+      '比价明细里找不到表头行（第 1 列应为「品项名称」）。请确认导入的是《同类产品价格对比》这份文件。'
+    )
+  }
+
+  const quotes: QuoteItem[] = []
+  const now = Date.now()
+  for (let r = headerRow + 1; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r)
+    const product = cellText(row.getCell(1))
+    if (!product || product === '品项名称') continue
+    const spec = cellText(row.getCell(2))
+    const rawPrice = cellText(row.getCell(3))
+    const unit = cellText(row.getCell(4))
+    const priceText = cellText(row.getCell(5))
+    const category = cellText(row.getCell(6))
+
+    let price: number | null = null
+    if (priceText && priceText !== '待定') {
+      const n = Number.parseFloat(priceText.replace(/[,\s，¥￥元]/g, ''))
+      price = Number.isFinite(n) ? n : null
+    }
+
+    quotes.push({
+      id: `q-${shortHash(`${category}|${product}|${spec}`)}`,
+      product,
+      spec,
+      rawPrice,
+      price: price === null ? null : round2(price),
+      unit,
+      category,
+      updatedAt: now
+    })
+  }
+  if (quotes.length === 0) warnings.push('比价明细里没读到品项。')
+  return { quotes, warnings }
+}
+
+/* ------------------------------ 合并入库 ------------------------------ */
+
+function upsertById<T extends { id: string }>(target: T[], incoming: T[]): void {
+  const idx = new Map<string, number>()
+  target.forEach((x, i) => idx.set(x.id, i))
+  for (const item of incoming) {
+    const i = idx.get(item.id)
+    if (i === undefined) {
+      target.push(item)
+      idx.set(item.id, target.length - 1)
+    } else {
+      target[i] = item
+    }
+  }
+}
+
+async function applyPatch(patch: Partial<LedgerData>): Promise<void> {
+  const data = await readLedger()
+  if (patch.sales) upsertById(data.sales, patch.sales)
+  if (patch.purchases) upsertById(data.purchases, patch.purchases)
+  if (patch.openings) upsertById(data.openings, patch.openings)
+  if (patch.quotes) upsertById(data.quotes, patch.quotes)
+  if (patch.recipes) upsertById(data.recipes, patch.recipes)
+  await writeLedger(data)
+}
+
+async function runImport(kind: ImportKind, filePath: string): Promise<ImportReport> {
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.readFile(filePath)
+  const report: ImportReport = {
+    kind,
+    file: basename(filePath),
+    sales: 0,
+    purchases: 0,
+    openings: 0,
+    quotes: 0,
+    warnings: []
+  }
+
+  if (kind === 'income') {
+    const ws = wb.getWorksheet('Sheet1') ?? wb.worksheets[0]
+    const r = parseIncome(ws)
+    report.sales = r.sales.length
+    report.warnings.push(...r.warnings)
+    await applyPatch({ sales: r.sales })
+  } else if (kind === 'expense') {
+    const r = parseExpense(wb)
+    report.purchases = r.purchases.length
+    report.openings = r.openings.length
+    report.warnings.push(...r.warnings)
+    await applyPatch({ purchases: r.purchases, openings: r.openings })
+  } else {
+    const r = parseQuotes(wb)
+    report.quotes = r.quotes.length
+    report.warnings.push(...r.warnings)
+    await applyPatch({ quotes: r.quotes })
+  }
+
+  void logInfo(
+    'ledger',
+    `import ${kind} file=${report.file} sales=${report.sales} purchases=${report.purchases} openings=${report.openings} quotes=${report.quotes}`
+  )
+  return report
+}
+
+const TITLES: Record<ImportKind, string> = {
+  income: '选择收入账户统计表',
+  expense: '选择支出统计表',
+  quotes: '选择同类产品价格对比表'
+}
+
+export function registerLedgerImportIpc(): void {
+  ipcMain.handle(
+    'ledger:import',
+    async (_e, kind: ImportKind): Promise<ImportReport | { canceled: true }> => {
+      const res = await dialog.showOpenDialog({
+        title: TITLES[kind] ?? '选择 Excel 文件',
+        properties: ['openFile'],
+        filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }]
+      })
+      if (res.canceled || res.filePaths.length === 0) return { canceled: true }
+      return runImport(kind, res.filePaths[0])
+    }
+  )
+}

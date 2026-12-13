@@ -8,6 +8,13 @@ import type { UpdateEvent } from '../main/services/updater.service'
 import type { KbChunk, KbDoc, KbHit } from '../main/services/knowledge.service'
 import type { RecordItem, RecordSource } from '../main/services/record.service'
 import type { AssetItem } from '../main/services/asset.service'
+import type {
+  DashboardData,
+  LedgerData,
+  LedgerSummary,
+  PayableRow
+} from '../main/services/ledger.service'
+import type { ImportKind, ImportReport } from '../main/services/ledger-import.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -146,4 +153,14 @@ contextBridge.exposeInMainWorld('coverApi', {
 contextBridge.exposeInMainWorld('exportApi', {
   vertical: (recordId: string, mode: 'blur' | 'pad' | 'crop') =>
     ipcRenderer.invoke('export:vertical', recordId, mode) as Promise<string>
+})
+
+contextBridge.exposeInMainWorld('ledgerApi', {
+  get: () => ipcRenderer.invoke('ledger:get') as Promise<LedgerData>,
+  summary: () => ipcRenderer.invoke('ledger:summary') as Promise<LedgerSummary>,
+  payable: () => ipcRenderer.invoke('ledger:payable') as Promise<PayableRow[]>,
+  reset: () => ipcRenderer.invoke('ledger:reset') as Promise<void>,
+  dashboard: () => ipcRenderer.invoke('ledger:dashboard') as Promise<DashboardData>,
+  import: (kind: ImportKind) =>
+    ipcRenderer.invoke('ledger:import', kind) as Promise<ImportReport | { canceled: true }>
 })

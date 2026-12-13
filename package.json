@@ -15,6 +15,7 @@
   "dependencies": {
     "@gutenye/ocr-node": "^1.4.9",
     "electron-updater": "^6.8.11",
+    "exceljs": "^4.4.0",
     "mammoth": "^1.13.1",
     "mupdf": "^1.28.6",
     "react": "^19.3.1",

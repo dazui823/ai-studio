@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 export type ViewKey =
   | '工作台'
+  | '账本'
   | '项目'
   | '素材库'
   | '录制'

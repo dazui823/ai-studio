@@ -7,6 +7,7 @@ import KnowledgePanel from '../components/KnowledgePanel'
 import RecordPanel from '../components/RecordPanel'
 import ClipPanel from '../components/ClipPanel'
 import SettingsPanel from '../components/SettingsPanel'
+import LedgerPanel from '../components/LedgerPanel'
 import FloatAssistant from '../components/FloatAssistant'
 import { useProjectStore } from '../store/project.store'
 import { useUiStore, type ViewKey } from '../store/ui.store'
@@ -19,6 +20,7 @@ function ChatView() {
 
 const NAV: ViewKey[] = [
   '工作台',
+  '账本',
   '项目',
   '素材库',
   '录制',
@@ -56,6 +58,8 @@ export default function App() {
       <main className="main">
         {view === '工作台' ? (
           <HomePage />
+        ) : view === '账本' ? (
+          <LedgerPanel />
         ) : view === '项目' ? (
           <ProjectPage />
         ) : view === '素材库' ? (

@@ -1,5 +1,7 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron'
+import type { MenuItemConstructorOptions } from 'electron'
 import { join } from 'node:path'
+import { resolveDbDir } from './services/paths'
 import { registerDbIpc } from './services/db.service'
 import { registerChatIpc } from './services/chat.service'
 import { registerPlanIpc } from './services/plan.service'
@@ -12,6 +14,8 @@ import { registerCoverIpc } from './services/cover.service'
 import { registerExportIpc } from './services/export.service'
 import { registerUpdaterIpc } from './services/updater.service'
 import { registerAssetIpc } from './services/asset.service'
+import { registerLedgerIpc } from './services/ledger.service'
+import { registerLedgerImportIpc } from './services/ledger-import.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 import {
   attachChildProcessLogging,
@@ -20,6 +24,57 @@ import {
   markRunning,
   notifyLastCrash
 } from './services/crash.service'
+
+/** Electron 默认挂一整套英文菜单，换成能用的中文 */
+const buildAppMenu = () => {
+  const dev = !app.isPackaged
+  const sub: MenuItemConstructorOptions[] = [
+    { label: '撤销', role: 'undo' },
+    { label: '重做', role: 'redo' },
+    { type: 'separator' },
+    { label: '剪切', role: 'cut' },
+    { label: '复制', role: 'copy' },
+    { label: '粘贴', role: 'paste' },
+    { label: '全选', role: 'selectAll' }
+  ]
+  const view: MenuItemConstructorOptions[] = [
+    { label: '重新加载', role: 'reload' }
+  ]
+  if (dev) view.push({ label: '开发者工具', role: 'toggleDevTools' })
+  view.push(
+    { type: 'separator' },
+    { label: '实际大小', role: 'resetZoom' },
+    { label: '放大', role: 'zoomIn' },
+    { label: '缩小', role: 'zoomOut' },
+    { type: 'separator' },
+    { label: '全屏', role: 'togglefullscreen' }
+  )
+  const template: MenuItemConstructorOptions[] = [
+    {
+      label: '文件',
+      submenu: [
+        {
+          label: '打开数据目录',
+          click: () => {
+            void shell.openPath(resolveDbDir())
+          }
+        },
+        { type: 'separator' },
+        { label: '退出', role: 'quit' }
+      ]
+    },
+    { label: '编辑', submenu: sub },
+    { label: '视图', submenu: view },
+    {
+      label: '窗口',
+      submenu: [
+        { label: '最小化', role: 'minimize' },
+        { label: '关闭', role: 'close' }
+      ]
+    }
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
 
 const createWindow = () => {
   const win = new BrowserWindow({
@@ -52,6 +107,7 @@ registerMediaSchemePrivileges()
 
 app.whenReady().then(() => {
   void markRunning()
+  buildAppMenu()
   attachProcessHandlers()
   attachChildProcessLogging()
   registerLoggerIpc()
@@ -67,6 +123,8 @@ app.whenReady().then(() => {
   registerExportIpc()
   registerUpdaterIpc()
   registerAssetIpc()
+  registerLedgerIpc()
+  registerLedgerImportIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()
   app.on('activate', () => {

@@ -8,6 +8,13 @@ import type { UpdateEvent } from '../../main/services/updater.service'
 import type { KbChunk, KbDoc, KbHit } from '../../main/services/knowledge.service'
 import type { RecordItem, RecordSource } from '../../main/services/record.service'
 import type { AssetItem } from '../../main/services/asset.service'
+import type {
+  DashboardData,
+  LedgerData,
+  LedgerSummary,
+  PayableRow
+} from '../../main/services/ledger.service'
+import type { ImportKind, ImportReport } from '../../main/services/ledger-import.service'
 
 declare global {
   interface Window {
@@ -100,6 +107,14 @@ declare global {
     }
     exportApi: {
       vertical: (recordId: string, mode: 'blur' | 'pad' | 'crop') => Promise<string>
+    }
+    ledgerApi: {
+      get: () => Promise<LedgerData>
+      summary: () => Promise<LedgerSummary>
+      payable: () => Promise<PayableRow[]>
+      reset: () => Promise<void>
+      dashboard: () => Promise<DashboardData>
+      import: (kind: ImportKind) => Promise<ImportReport | { canceled: true }>
     }
   }
 }
