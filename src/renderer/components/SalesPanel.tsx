@@ -124,6 +124,12 @@ export default function SalesPanel() {
   const rate = refundRate(d.totalQty + d.refundQty, d.refundQty)
   const discountTotal = round2(d.totalAmount - d.totalIncome)
 
+  // 账本那天有营业，但收银机报表没导进来 —— 这种日子最容易漏，得顶在最前面提醒
+  const haveDates = new Set(data.days.map((x) => x.date))
+  const missingDays = Object.keys(data.ledgerRevenue)
+    .filter((dt) => data.ledgerRevenue[dt] > 0 && !haveDates.has(dt))
+    .sort((a, b) => b.localeCompare(a))
+
   return (
     <div className="qt-page sv-page">
       <div className="ent-head">
@@ -151,6 +157,17 @@ export default function SalesPanel() {
       </div>
 
       {error && <div className="sv-err-bar">{error}</div>}
+
+      {missingDays.length > 0 && (
+        <div className="sv-miss">
+          <b>{missingDays.length} 天账本有营收，但没收银机报表</b>
+          <span>
+            {missingDays.slice(0, 5).map((dt) => dt.slice(5)).join('、')}
+            {missingDays.length > 5 ? ` 等 ${missingDays.length} 天` : ''}
+          </span>
+          <em>去收银机按单日导出，再点右上角「导入报表」</em>
+        </div>
+      )}
 
       <div className="pur-stats">
         <div className="pur-stat">

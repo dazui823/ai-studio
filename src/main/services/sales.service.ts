@@ -4,7 +4,7 @@ import { join, basename } from 'node:path'
 import * as XLSXNS from 'xlsx'
 import { resolveDbDir } from './paths'
 import { readLedger } from './ledger.service'
-import { parseSummary, type SalesLine } from './sales.calc'
+import { parseSummary, round2, type SalesLine } from './sales.calc'
 
 /**
  * 销售看板（3.1-M10）
@@ -46,6 +46,11 @@ export interface SalesView {
    * 没有这个 key 就是账本那天没记。
    */
   ledgerDiscount: Record<string, number>
+  /**
+   * 账本里每天的营业收入合计（餐饮+住宿+婚宴），按日期索引。
+   * 只用来判断「这天到底有没有营业」，好提醒哪天漏导了收银机报表。
+   */
+  ledgerRevenue: Record<string, number>
 }
 
 function today(): string {
@@ -143,13 +148,17 @@ export async function getSalesView(): Promise<SalesView> {
   const data = await readRaw()
   const ledger = await readLedger()
   const ledgerDiscount: Record<string, number> = {}
+  const ledgerRevenue: Record<string, number> = {}
   for (const s of ledger.sales) {
-    if (typeof s.date === 'string' && s.date) ledgerDiscount[s.date] = num(s.discount)
+    if (typeof s.date !== 'string' || !s.date) continue
+    ledgerDiscount[s.date] = num(s.discount)
+    ledgerRevenue[s.date] = round2(num(s.dining) + num(s.lodging) + num(s.banquet))
   }
   return {
     days: data.days.slice().sort((a, b) => b.date.localeCompare(a.date)),
     today: today(),
-    ledgerDiscount
+    ledgerDiscount,
+    ledgerRevenue
   }
 }
 
