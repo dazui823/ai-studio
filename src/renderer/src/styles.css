@@ -6135,11 +6135,18 @@ textarea::placeholder {
   max-width: none;
 }
 
-.iv-table thead tr:first-child th:first-child {
+/* 表头粘顶：2084 那条为了录入页两行分组头，把 .ent-table 的表头整体设成了 static，
+   库存这两张表是单行头，得单独恢复，否则只有第一列钉住 */
+.iv-table thead tr:first-child th,
+.iv-table-plain thead tr:first-child th {
   position: sticky;
   top: 0;
-  left: 0;
   z-index: 4;
+}
+
+.iv-table thead tr:first-child th:first-child {
+  left: 0;
+  z-index: 5;
 }
 
 .iv-table tbody td:first-child {
