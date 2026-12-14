@@ -1,0 +1,388 @@
+/* ============================================================
+ * 主题变量（3.1-M5）
+ *
+ * 6 套：default（保持原样）/ moyu 墨玉 / xuanzhi 宣纸
+ *       baici 白瓷 / zhuying 竹影 / yexun 夜巡
+ *
+ * 切换方式：给 <html> 挂 data-theme="moyu"，变量整组换掉。
+ * default 的每个值都等于改造前 styles.css 里的原始硬编码值，
+ * 所以不选主题时，界面跟以前一模一样。
+ * ============================================================ */
+
+:root,
+[data-theme='default'] {
+  color-scheme: light;
+  --bg-app: #f5f6f8;
+  --bg-card: #ffffff;
+  --bg-subtle: #f7f8fa;
+  --bg-card-alt: #fafbfc;
+  --bg-hover: #f2f3f5;
+
+  --text-strong: #1d2129;
+  --text-body: #4e5969;
+  --text-muted: #86909c;
+  --text-faint: #a6abb3;
+  --text-on-primary: #ffffff;
+
+  --border: #e5e6eb;
+  --border-soft: #f2f3f5;
+  --border-strong: #d8dce3;
+
+  --primary: #165dff;
+  --primary-soft: #e8f3ff;
+  --primary-soft-2: #f2f7ff;
+
+  --danger: #f53f3f;
+  --danger-deep: #cb2634;
+  --danger-soft: #fff1f0;
+
+  --warn: #ff7d00;
+  --warn-deep: #b26000;
+  --warn-soft: #fff7e8;
+
+  --success: #00b42a;
+  --success-deep: #237804;
+  --success-soft: #e8ffea;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* 墨玉：深炭黑 + 琥珀金，晚上对账 */
+[data-theme='moyu'] {
+  color-scheme: dark;
+  --bg-app: #0d0f13;
+  --bg-card: #16191f;
+  --bg-subtle: #1b1f27;
+  --bg-card-alt: #13161b;
+  --bg-hover: #212733;
+
+  --text-strong: #e8eaed;
+  --text-body: #b6bcc6;
+  --text-muted: #8b93a0;
+  --text-faint: #626b78;
+  --text-on-primary: #101216;
+
+  --border: #262b35;
+  --border-soft: #1e232c;
+  --border-strong: #343b47;
+
+  --primary: #c8a15a;
+  --primary-soft: #2a2318;
+  --primary-soft-2: #201c14;
+
+  --danger: #e5534b;
+  --danger-deep: #ff7b72;
+  --danger-soft: #2b1d1c;
+
+  --warn: #d29922;
+  --warn-deep: #e3b341;
+  --warn-soft: #2b2417;
+
+  --success: #3fb950;
+  --success-deep: #56d364;
+  --success-soft: rgba(63, 185, 80, 0.08);
+
+  --radius-sm: 6px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* 宣纸：米白 + 朱砂，账房气质 */
+[data-theme='xuanzhi'] {
+  color-scheme: light;
+  --bg-app: #f5f1e8;
+  --bg-card: #fffdf7;
+  --bg-subtle: #f9f5ec;
+  --bg-card-alt: #fbf8f0;
+  --bg-hover: #efe9dc;
+
+  --text-strong: #2b2b2b;
+  --text-body: #4a4741;
+  --text-muted: #8a8377;
+  --text-faint: #a9a294;
+  --text-on-primary: #fffdf7;
+
+  --border: #e3dccb;
+  --border-soft: #eee8d9;
+  --border-strong: #d3c9b4;
+
+  --primary: #a8322d;
+  --primary-soft: #f7e6e3;
+  --primary-soft-2: #faf0ee;
+
+  --danger: #b3261e;
+  --danger-deep: #8c1d18;
+  --danger-soft: #f9e5e2;
+
+  --warn: #a8761f;
+  --warn-deep: #7d5a15;
+  --warn-soft: #f8efdc;
+
+  --success: #4a7040;
+  --success-deep: #365229;
+  --success-soft: #eaf2e4;
+
+  --radius-sm: 4px;
+  --radius: 4px;
+  --radius-lg: 6px;
+  --shadow-card: 0 1px 2px rgba(90, 70, 40, 0.06);
+  --shadow-pop: 0 8px 24px rgba(90, 70, 40, 0.16);
+}
+
+/* 白瓷：纯白 + 电光蓝，极简高密度 */
+[data-theme='baici'] {
+  color-scheme: light;
+  --bg-app: #f7f7f7;
+  --bg-card: #ffffff;
+  --bg-subtle: #fafafa;
+  --bg-card-alt: #fafafa;
+  --bg-hover: #f2f2f2;
+
+  --text-strong: #111111;
+  --text-body: #333333;
+  --text-muted: #767676;
+  --text-faint: #9a9a9a;
+  --text-on-primary: #ffffff;
+
+  --border: #e0e0e0;
+  --border-soft: #f0f0f0;
+  --border-strong: #c8c8c8;
+
+  --primary: #0057ff;
+  --primary-soft: #e8efff;
+  --primary-soft-2: #f4f7ff;
+
+  --danger: #e02424;
+  --danger-deep: #b81b1b;
+  --danger-soft: #fdecec;
+
+  --warn: #d97706;
+  --warn-deep: #a35a05;
+  --warn-soft: #fdf3e3;
+
+  --success: #12854a;
+  --success-deep: #0c6236;
+  --success-soft: #e6f5ee;
+
+  --radius-sm: 2px;
+  --radius: 2px;
+  --radius-lg: 2px;
+  --shadow-card: none;
+  --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.1);
+}
+
+/* 竹影：绿灰 + 竹青，护眼 */
+[data-theme='zhuying'] {
+  color-scheme: light;
+  --bg-app: #f2f5f0;
+  --bg-card: #ffffff;
+  --bg-subtle: #f7faf5;
+  --bg-card-alt: #fafcf8;
+  --bg-hover: #e8eee4;
+
+  --text-strong: #1f2a22;
+  --text-body: #41514a;
+  --text-muted: #7d8d84;
+  --text-faint: #a3b0a8;
+  --text-on-primary: #ffffff;
+
+  --border: #dde7db;
+  --border-soft: #eaf1e7;
+  --border-strong: #c3d3bf;
+
+  --primary: #3f6b4a;
+  --primary-soft: #e4efe4;
+  --primary-soft-2: #f0f6ef;
+
+  --danger: #c4453d;
+  --danger-deep: #9c342e;
+  --danger-soft: #fbecea;
+
+  --warn: #b07d2b;
+  --warn-deep: #8a5f1d;
+  --warn-soft: #f8f1e2;
+
+  --success: #2f7a4d;
+  --success-deep: #215c39;
+  --success-soft: #e5f3ea;
+
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 2px 8px rgba(60, 90, 65, 0.06);
+  --shadow-pop: 0 10px 28px rgba(60, 90, 65, 0.14);
+}
+
+/* 夜巡：蓝黑 + 青霓虹，监控大屏 */
+[data-theme='yexun'] {
+  color-scheme: dark;
+  --bg-app: #0a0d13;
+  --bg-card: #111722;
+  --bg-subtle: #151c28;
+  --bg-card-alt: #0e1420;
+  --bg-hover: #1b2434;
+
+  --text-strong: #e6f0f7;
+  --text-body: #a9bccb;
+  --text-muted: #7d8fa0;
+  --text-faint: #5a6b7b;
+  --text-on-primary: #04151a;
+
+  --border: #1e2a3a;
+  --border-soft: #172130;
+  --border-strong: #2b3d52;
+
+  --primary: #22d3ee;
+  --primary-soft: #0d2a33;
+  --primary-soft-2: #0b222b;
+
+  --danger: #ff5c8a;
+  --danger-deep: #f472b6;
+  --danger-soft: #2b1520;
+
+  --warn: #f5a524;
+  --warn-deep: #fbbf24;
+  --warn-soft: #2b2110;
+
+  --success: #34d399;
+  --success-deep: #6ee7b7;
+  --success-soft: rgba(52, 211, 153, 0.08);
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+/* ============================================================
+ * 补充变量：主色 hover、首页渐变、草稿提示、标签色、校验失败行
+ * 单独成块，避免重复整组；后定义的同名变量只覆盖这几个。
+ * ============================================================ */
+
+:root,
+[data-theme='default'] {
+  --glow-1: rgba(22, 93, 255, 0.05);
+  --glow-2: rgba(106, 92, 240, 0.04);
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(229, 230, 235, 0.9);
+  --primary-hover: #4080ff;
+  --danger-hover: #f76560;
+  --hero-mid: #3c6df0;
+  --hero-end: #6a5cf0;
+  --bg-form: #fcfcfd;
+  --draft-bg: #fffbe6;
+  --draft-border: #ffd666;
+  --row-bad: #fff7f7;
+  --tag-consumable: #7a3ecb;
+  --tag-consumable-soft: #f5e8ff;
+  --tag-wage: #ffece8;
+  --success-strong: #0e8f4f;
+  --decor-green: #b7eb8f;
+}
+
+[data-theme='moyu'] {
+  --glow-1: rgba(200, 161, 90, 0.10);
+  --glow-2: rgba(60, 109, 240, 0.06);
+  --glass-bg: rgba(22, 25, 31, 0.72);
+  --glass-border: rgba(38, 43, 53, 0.9);
+  --primary-hover: #d8b56b;
+  --danger-hover: #f2736c;
+  --hero-mid: #8a6a35;
+  --hero-end: #5c4522;
+  --bg-form: #191d24;
+  --draft-bg: #2b2417;
+  --draft-border: #6b5416;
+  --row-bad: #2b1d1c;
+  --tag-consumable: #a78bfa;
+  --tag-consumable-soft: #241d33;
+  --tag-wage: #f0b3a0;
+  --success-strong: #56d364;
+  --decor-green: #3f6b4a;
+}
+
+[data-theme='xuanzhi'] {
+  --glow-1: rgba(168, 50, 45, 0.05);
+  --glow-2: rgba(168, 118, 31, 0.05);
+  --glass-bg: rgba(255, 253, 247, 0.85);
+  --glass-border: rgba(227, 220, 203, 0.9);
+  --primary-hover: #bf3d37;
+  --danger-hover: #c8392f;
+  --hero-mid: #c25c56;
+  --hero-end: #8c1d18;
+  --bg-form: #fdfbf4;
+  --draft-bg: #f8efdc;
+  --draft-border: #d9b877;
+  --row-bad: #f9e5e2;
+  --tag-consumable: #6b4b8f;
+  --tag-consumable-soft: #f0e6f0;
+  --tag-wage: #f0ddd4;
+  --success-strong: #365229;
+  --decor-green: #a9c99a;
+}
+
+[data-theme='baici'] {
+  --glow-1: rgba(0, 87, 255, 0.05);
+  --glow-2: rgba(0, 40, 204, 0.03);
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(224, 224, 224, 0.95);
+  --primary-hover: #2d6bff;
+  --danger-hover: #f04a4a;
+  --hero-mid: #2d6bff;
+  --hero-end: #0040cc;
+  --bg-form: #fafafa;
+  --draft-bg: #fdf3e3;
+  --draft-border: #e8b96b;
+  --row-bad: #fdecec;
+  --tag-consumable: #6b3fa0;
+  --tag-consumable-soft: #f2eaff;
+  --tag-wage: #fdecec;
+  --success-strong: #0c6236;
+  --decor-green: #a8d5a2;
+}
+
+[data-theme='zhuying'] {
+  --glow-1: rgba(63, 107, 74, 0.07);
+  --glow-2: rgba(176, 125, 43, 0.04);
+  --glass-bg: rgba(255, 255, 255, 0.80);
+  --glass-border: rgba(221, 231, 219, 0.9);
+  --primary-hover: #4d7f58;
+  --danger-hover: #cf5a52;
+  --hero-mid: #4f8259;
+  --hero-end: #2f5a38;
+  --bg-form: #fafcf8;
+  --draft-bg: #f8f1e2;
+  --draft-border: #cfae72;
+  --row-bad: #fbecea;
+  --tag-consumable: #7a5a9e;
+  --tag-consumable-soft: #ece4f2;
+  --tag-wage: #f2e6df;
+  --success-strong: #215c39;
+  --decor-green: #b8d4b0;
+}
+
+[data-theme='yexun'] {
+  --glow-1: rgba(34, 211, 238, 0.10);
+  --glow-2: rgba(255, 92, 138, 0.06);
+  --glass-bg: rgba(17, 23, 34, 0.70);
+  --glass-border: rgba(30, 42, 58, 0.9);
+  --primary-hover: #4de3f8;
+  --danger-hover: #ff7da0;
+  --hero-mid: #0e7a8a;
+  --hero-end: #0a4f5c;
+  --bg-form: #0e1420;
+  --draft-bg: #2b2110;
+  --draft-border: #7a5c12;
+  --row-bad: #2b1520;
+  --tag-consumable: #a78bfa;
+  --tag-consumable-soft: #241d33;
+  --tag-wage: #f0a0b8;
+  --success-strong: #6ee7b7;
+  --decor-green: #2b6b4a;
+}

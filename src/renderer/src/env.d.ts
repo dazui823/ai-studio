@@ -161,6 +161,10 @@ declare global {
       pick: () => Promise<{ file: string } | { canceled: true }>
       config: () => Promise<WritebackConfig>
     }
+    uiApi: {
+      getPrefs: () => Promise<{ theme: string }>
+      setTheme: (theme: string) => Promise<{ theme: string }>
+    }
   }
 }
 

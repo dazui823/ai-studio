@@ -18,8 +18,13 @@ import RecipeBook from '../components/RecipeBook'
 import StockPanel from '../components/StockPanel'
 import FloatAssistant from '../components/FloatAssistant'
 import ModuleChat from '../components/ModuleChat'
+import ThemeSwitcher from '../components/ThemeSwitcher'
+import SidebarNav, { NAV } from '../components/SidebarNav'
+import { TopSearch, TopAvatar } from '../components/TopBarTools'
+import DecorLayer from '../components/DecorLayer'
 import { useProjectStore } from '../store/project.store'
 import { useUiStore, type ViewKey } from '../store/ui.store'
+import { useThemeStore } from '../store/theme.store'
 import type { PayKind } from '../../main/services/ledger.service'
 
 const SUPPLIER_KINDS: PayKind[] = ['食材', '酒水', '餐具']
@@ -35,22 +40,6 @@ function MainChat() {
   return <ChatPanel projectId="main" scope={MAIN_SCOPE} />
 }
 
-/** 左侧：经营账本这一摊 */
-const NAV: ViewKey[] = [
-  '工作台',
-  '录入',
-  '账本',
-  '供货商',
-  '供货商档案',
-  '消耗成本',
-  '薪酬',
-  '贷款',
-  '菜单/菜品库',
-  '食材报价表',
-  '库存报表',
-  '导入'
-]
-
 /** 上侧：内容创作这一摊 */
 const TOP_NAV: ViewKey[] = ['项目', '素材库', '录制', '剪辑', '知识库', '对话', '模型设置']
 
@@ -58,28 +47,21 @@ export default function App() {
   const view = useUiStore((s) => s.view)
   const setView = useUiStore((s) => s.setView)
   const init = useProjectStore((s) => s.init)
+  const initTheme = useThemeStore((s) => s.init)
   const [ask, setAsk] = useState(false)
 
   useEffect(() => {
     void init()
   }, [init])
 
+  useEffect(() => {
+    void initTheme()
+  }, [initTheme])
+
   return (
     <div className="layout">
-      <aside className="sidebar">
-        <div className="logo">AI 创作智能体</div>
-        <nav className="nav">
-          {NAV.map((item) => (
-            <div
-              key={item}
-              className={`nav-item${item === view ? ' active' : ''}`}
-              onClick={() => setView(item)}
-            >
-              {item}
-            </div>
-          ))}
-        </nav>
-      </aside>
+      <DecorLayer />
+      <SidebarNav view={view} onSelect={setView} />
       <main className="main">
         <header className="topbar">
           <nav className="topnav">
@@ -93,6 +75,8 @@ export default function App() {
               </div>
             ))}
           </nav>
+          <div className="topbar-spacer" />
+          <TopSearch pages={[...TOP_NAV, ...NAV]} />
           {view !== '对话' && (
             <button
               className={`ask-btn${ask ? ' active' : ''}`}
@@ -102,6 +86,8 @@ export default function App() {
               问 AI · {view}
             </button>
           )}
+          <ThemeSwitcher />
+          <TopAvatar />
         </header>
         <div className="main-body">
           {view === '工作台' ? (

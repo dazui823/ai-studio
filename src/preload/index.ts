@@ -227,3 +227,8 @@ contextBridge.exposeInMainWorld('expenseApi', {
   config: () => ipcRenderer.invoke('expense:config') as Promise<WritebackConfig>
 })
 
+contextBridge.exposeInMainWorld('uiApi', {
+  getPrefs: () => ipcRenderer.invoke('ui:prefs:get'),
+  setTheme: (theme: string) => ipcRenderer.invoke('ui:prefs:setTheme', theme)
+})
+

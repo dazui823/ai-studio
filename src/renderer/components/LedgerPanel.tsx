@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import StatCard from './StatCard'
 import type { LedgerSummary, PayableRow } from '../../main/services/ledger.service'
 import type {
   ImportKind,
@@ -291,22 +292,56 @@ export default function LedgerPanel() {
       {summary && (
         <>
           <div className="home-stats">
-            <div className="stat-card">
-              <div className="stat-num">{money(summary.revenueTotal)}</div>
-              <div className="plan-row">营业收入合计</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-num">{money(summary.purchaseTotal)}</div>
-              <div className="plan-row">进货入账合计</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-num">{money(summary.settleTotal)}</div>
-              <div className="plan-row">已结算付款</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-num">{money(totalPayable)}</div>
-              <div className="plan-row">应付未付</div>
-            </div>
+            <StatCard
+              tone="primary"
+              label="营业收入合计"
+              value={money(summary.revenueTotal)}
+              sub="餐饮 + 住宿 + 婚宴"
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M8 9l4 6 4-6" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M8 15h8" strokeLinecap="round" />
+                </svg>
+              }
+            />
+            <StatCard
+              tone="warn"
+              label="进货入账合计"
+              value={money(summary.purchaseTotal)}
+              sub="供货商进货"
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M3 6h2l2.4 10.2a2 2 0 0 0 2 1.6h7.2a2 2 0 0 0 2-1.6L20 8H6" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="9.5" cy="20" r="1.3" />
+                  <circle cx="17" cy="20" r="1.3" />
+                </svg>
+              }
+            />
+            <StatCard
+              tone="success"
+              label="已结算付款"
+              value={money(summary.settleTotal)}
+              sub="已经付出去的钱"
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              }
+            />
+            <StatCard
+              tone="danger"
+              label="应付未付"
+              value={money(totalPayable)}
+              sub="余欠 + 累计 − 已结"
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 8v5" strokeLinecap="round" />
+                  <circle cx="12" cy="16.2" r="0.9" fill="currentColor" stroke="none" />
+                </svg>
+              }
+            />
           </div>
 
           <section className="panel">

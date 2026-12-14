@@ -114,7 +114,7 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
   }, [rows, keyword])
 
   const totals = useMemo(() => {
-    return rows.reduce(
+    return shown.reduce(
       (acc, r) => ({
         opening: acc.opening + r.opening,
         monthAmount: acc.monthAmount + r.monthAmount,
@@ -125,7 +125,7 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
       }),
       { opening: 0, monthAmount: 0, monthSettle: 0, totalAmount: 0, totalSettle: 0, payable: 0 }
     )
-  }, [rows])
+  }, [shown])
 
   return (
     <div className="pur-page">
@@ -217,6 +217,20 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
               </tr>
             ))}
           </tbody>
+          {shown.length > 0 && (
+            <tfoot>
+              <tr>
+                <td className="pur-foot-label">合计（{shown.length} 个）</td>
+                {owe && <td className="pur-num">{money(totals.opening)}</td>}
+                <td className="pur-num">{money(totals.monthAmount)}</td>
+                <td className="pur-num">{money(totals.monthSettle)}</td>
+                <td className="pur-num">{money(totals.totalAmount)}</td>
+                <td className="pur-num">{money(totals.totalSettle)}</td>
+                {owe && <td className="pur-num pur-owe">{money(totals.payable)}</td>}
+                <td className="pur-num">{shown.reduce((s, r) => s + r.count, 0)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 

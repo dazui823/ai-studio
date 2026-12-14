@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { OpeningBalance, PurchaseItem } from '../../main/services/ledger.service'
 import PurchaseDialog from './PurchaseDialog'
+import Pager from './Pager'
 
 const KINDS = ['食材', '酒水', '餐具'] as const
+const PAGE_SIZE = 10
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -35,6 +37,7 @@ export default function PurchasePanel() {
   const [editing, setEditing] = useState<PurchaseItem | null>(null)
   const [banner, setBanner] = useState('')
   const [rankAll, setRankAll] = useState(false)
+  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<{ title: string; lines: string[]; onOk?: () => void } | null>(
     null
   )
@@ -43,6 +46,25 @@ export default function PurchasePanel() {
     const data = await window.ledgerApi.get()
     setItems(data.purchases)
     setOpenings(data.openings)
+  }
+
+  /** 只改备注：整条原样传回去，金额和来源都不动 */
+  const saveNote = async (it: PurchaseItem, note: string) => {
+    try {
+      await window.ledgerApi.savePurchase({
+        id: it.id,
+        date: it.date,
+        kind: it.kind,
+        supplier: it.supplier,
+        amount: it.amount,
+        settle: it.settle,
+        note,
+        source: it.source
+      })
+      await load()
+    } catch (e) {
+      setBanner(`备注没存上：${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
   useEffect(() => {
@@ -69,6 +91,16 @@ export default function PurchasePanel() {
     const settle = monthItems.reduce((s, i) => s + i.settle, 0)
     return { amount, settle, unpaid: amount - settle, count: monthItems.length }
   }, [monthItems])
+
+  /** 切月份或数据变化后回到第一页，避免停在已不存在的页码上 */
+  useEffect(() => {
+    setPage(1)
+  }, [month, monthItems.length])
+
+  const pageItems = useMemo(
+    () => monthItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [monthItems, page]
+  )
 
   /** 全部月份累计：账上到底还欠多少、一共付了多少 */
   const totals = useMemo(() => {
@@ -170,9 +202,14 @@ export default function PurchasePanel() {
     })
   }
 
-  const rankLimit = rankAll ? 999 : 8
+  const rankLimit = rankAll ? 999 : 12
   const amountMax = amountRank[0]?.amount ?? 1
   const settleMax = settleRank[0]?.settle ?? 1
+  const amountShown = amountRank.slice(0, rankLimit)
+  const settleShown = settleRank.slice(0, rankLimit)
+  /** 双栏排，每栏最多 6 家 */
+  const amountRows = Math.max(1, Math.ceil(amountShown.length / 2))
+  const settleRows = Math.max(1, Math.ceil(settleShown.length / 2))
 
   return (
     <div className="pur-page">
@@ -256,16 +293,21 @@ export default function PurchasePanel() {
             <span>{amountRank.length} 家</span>
           </div>
           {amountRank.length === 0 && <div className="rank-empty">本月还没进货</div>}
-          {amountRank.slice(0, rankLimit).map((s, i) => (
-            <div className="rank-row" key={s.name}>
-              <span className="rank-no">{i + 1}</span>
-              <span className="rank-name">{s.name}</span>
-              <div className="rank-bar">
-                <i style={{ width: `${Math.max(2, (s.amount / amountMax) * 100)}%` }} />
+          <div
+            className="rank-grid"
+            style={{ gridTemplateRows: `repeat(${amountRows}, auto)` }}
+          >
+            {amountShown.map((s, i) => (
+              <div className="rank-row" key={s.name}>
+                <span className="rank-no">{i + 1}</span>
+                <span className="rank-name">{s.name}</span>
+                <div className="rank-bar">
+                  <i style={{ width: `${Math.max(2, (s.amount / amountMax) * 100)}%` }} />
+                </div>
+                <b className="rank-val">{money(s.amount)}</b>
               </div>
-              <b className="rank-val">{money(s.amount)}</b>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         <div className="rank-card">
@@ -274,22 +316,27 @@ export default function PurchasePanel() {
             <span>{settleRank.length} 家</span>
           </div>
           {settleRank.length === 0 && <div className="rank-empty">本月还没结算</div>}
-          {settleRank.slice(0, rankLimit).map((s, i) => (
-            <div className="rank-row" key={s.name}>
-              <span className="rank-no">{i + 1}</span>
-              <span className="rank-name">{s.name}</span>
-              <div className="rank-bar rank-bar-settle">
-                <i style={{ width: `${Math.max(2, (s.settle / settleMax) * 100)}%` }} />
+          <div
+            className="rank-grid"
+            style={{ gridTemplateRows: `repeat(${settleRows}, auto)` }}
+          >
+            {settleShown.map((s, i) => (
+              <div className="rank-row" key={s.name}>
+                <span className="rank-no">{i + 1}</span>
+                <span className="rank-name">{s.name}</span>
+                <div className="rank-bar rank-bar-settle">
+                  <i style={{ width: `${Math.max(2, (s.settle / settleMax) * 100)}%` }} />
+                </div>
+                <b className="rank-val">{money(s.settle)}</b>
               </div>
-              <b className="rank-val">{money(s.settle)}</b>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
-      {(amountRank.length > 8 || settleRank.length > 8) && (
+      {(amountRank.length > 12 || settleRank.length > 12) && (
         <button className="rank-more" onClick={() => setRankAll((v) => !v)}>
-          {rankAll ? '收起，只看前 8' : '看全部'}
+          {rankAll ? '收起，只看前 12' : '看全部'}
         </button>
       )}
 
@@ -305,7 +352,6 @@ export default function PurchasePanel() {
               <col style={{ width: 100 }} />
               <col style={{ width: 104 }} />
               <col style={{ width: 104 }} />
-              <col style={{ width: 110 }} />
               <col />
               <col style={{ width: 96 }} />
             </colgroup>
@@ -319,7 +365,6 @@ export default function PurchasePanel() {
                 <th>未结</th>
                 <th>当月进货</th>
                 <th>当月结算</th>
-                <th>应付未付</th>
                 <th>备注</th>
                 <th>操作</th>
               </tr>
@@ -336,19 +381,18 @@ export default function PurchasePanel() {
             <col style={{ width: 100 }} />
             <col style={{ width: 104 }} />
             <col style={{ width: 104 }} />
-            <col style={{ width: 110 }} />
             <col />
             <col style={{ width: 96 }} />
           </colgroup>
           <tbody>
             {monthItems.length === 0 && (
               <tr>
-                <td colSpan={11} className="pur-empty">
+                <td colSpan={10} className="pur-empty">
                   这个月还没记进货，点右上角「＋ 记一笔」
                 </td>
               </tr>
             )}
-            {monthItems.map((it) => {
+            {pageItems.map((it) => {
               const first = firstRowOf.get(it.supplier) === it.id
               const stat = supplierStat.get(it.supplier)
               return (
@@ -363,10 +407,26 @@ export default function PurchasePanel() {
                   <td className="pur-num">{it.amount - it.settle > 0 ? money(it.amount - it.settle) : '—'}</td>
                   <td className="pur-num pur-mstat">{first && stat ? cell(stat.amount) : ''}</td>
                   <td className="pur-num pur-mstat">{first && stat ? cell(stat.settle) : ''}</td>
-                  <td className={`pur-num pur-mstat${first && stat && stat.payable > 0 ? ' pur-owe' : ''}`}>
-                    {first && stat ? cell(stat.payable) : ''}
+                  <td className="pur-note">
+                    <input
+                      className="pur-note-input"
+                      defaultValue={it.note ?? ''}
+                      placeholder="点这填"
+                      title={it.note ?? ''}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim()
+                        if (v === (it.note ?? '')) return
+                        void saveNote(it, v)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+                        if (e.key === 'Escape') {
+                          e.currentTarget.value = it.note ?? ''
+                          e.currentTarget.blur()
+                        }
+                      }}
+                    />
                   </td>
-                  <td className="pur-note">{it.note ?? ''}</td>
                   <td className="pur-ops">
                     <button className="pur-link" onClick={() => openEdit(it)}>
                       改
@@ -379,12 +439,27 @@ export default function PurchasePanel() {
               )
             })}
           </tbody>
+          {monthItems.length > 0 && (
+            <tfoot>
+              <tr>
+                <td className="pur-foot-label" colSpan={3}>
+                  本月合计（{sums.count} 笔）
+                </td>
+                <td className="pur-num">{money(sums.amount)}</td>
+                <td className="pur-num">{money(sums.settle)}</td>
+                <td className="pur-num">{money(sums.unpaid)}</td>
+                <td colSpan={4} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 
+      <Pager page={page} pageSize={PAGE_SIZE} total={monthItems.length} onChange={setPage} />
+
       <div className="book-note">
-        当月进货 / 当月结算 / 应付未付只显示在每个供货商的第一条上，其余行留空。
-        应付未付 = 上月余欠 + 累计进货 − 累计结算。
+        当月进货 / 当月结算只显示在每个供货商的第一条上，其余行留空。
+        备注点一下就能填，点别处自动保存。
       </div>
 
       <PurchaseDialog

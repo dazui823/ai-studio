@@ -421,6 +421,8 @@ export interface PurchaseInput {
   /** 当日结算（应付口径） */
   settle?: number
   note?: string
+  /** 不传就沿用原来源；新增时默认「手输」。改备注时传原值，免得把导入记录标成手输 */
+  source?: '手输' | '导入'
 }
 
 /** 新增或修改一笔进货。返回落盘后的记录。 */
@@ -459,7 +461,7 @@ export async function upsertPurchaseBatch(inputs: PurchaseInput[]): Promise<Purc
       amount: pick(input.amount),
       settle: pick(input.settle),
       note: input.note ?? base.note,
-      source: '手输',
+      source: input.source ?? (idx >= 0 ? base.source : '手输'),
       updatedAt: Date.now()
     }
 
