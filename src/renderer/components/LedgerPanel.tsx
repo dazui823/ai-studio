@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { LedgerSummary, PayableRow } from '../../main/services/ledger.service'
-import type { ImportKind, ImportReport } from '../../main/services/ledger-import.service'
+import type {
+  ImportKind,
+  ImportPreview,
+  ImportReport
+} from '../../main/services/ledger-import.service'
+import type { WritebackPreview } from '../../main/services/ledger-writeback.service'
+import type { ExpenseCell, ExpenseDecision, ExpensePreview } from '../../main/services/expense-writeback.service'
 
 const KIND_LABEL: Record<ImportKind, string> = {
   income: '收入账户统计表',
@@ -12,6 +18,13 @@ const KIND_HINT: Record<ImportKind, string> = {
   income: '读 Sheet1：营业收入 + 资金流水 + 账户余额',
   expense: '读 6 张账单：进货入账 / 结算 / 上月余欠',
   quotes: '读「1-比价明细」：品项 + 归一单价'
+}
+
+/** 哪几张表支持「写回到表」 */
+const CAN_WRITE_BACK: Record<ImportKind, boolean> = {
+  income: true,
+  expense: true,
+  quotes: false
 }
 
 function cleanError(e: unknown): string {
@@ -31,12 +44,22 @@ function money(n: number): string {
   return `${neg ? '-' : ''}¥${s}`
 }
 
+const cellKey = (c: ExpenseCell): string => `${c.sheet}|${c.ref}`
+
 export default function LedgerPanel() {
   const [summary, setSummary] = useState<LedgerSummary | null>(null)
   const [payable, setPayable] = useState<PayableRow[]>([])
   const [reports, setReports] = useState<ImportReport[]>([])
-  const [busy, setBusy] = useState<ImportKind | ''>('')
+  const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [outMsg, setOutMsg] = useState('')
+
+  /** 导入方向：预览弹窗 */
+  const [importPv, setImportPv] = useState<ImportPreview | null>(null)
+  /** 写回方向：收入表 / 支出表两套预览 */
+  const [incPv, setIncPv] = useState<WritebackPreview | null>(null)
+  const [expPv, setExpPv] = useState<ExpensePreview | null>(null)
+  const [expChoice, setExpChoice] = useState<Record<string, number | null>>({})
 
   const refresh = useCallback(async () => {
     const [s, p] = await Promise.all([window.ledgerApi.summary(), window.ledgerApi.payable()])
@@ -48,19 +71,149 @@ export default function LedgerPanel() {
     void refresh()
   }, [refresh])
 
-  const doImport = async (kind: ImportKind) => {
-    setBusy(kind)
+  /** 写回支出表用哪个月：跟着账本最后一天走 */
+  const month = summary?.lastDate ? summary.lastDate.slice(0, 7) : new Date().toISOString().slice(0, 7)
+
+  /* ---------------- 方向一：表 → 软件 ---------------- */
+
+  const startImport = async (kind: ImportKind) => {
+    setBusy(`in-${kind}`)
     setError('')
+    setOutMsg('')
     try {
-      const r = await window.ledgerApi.import(kind)
+      const r = await window.ledgerApi.previewImport(kind)
       if ('canceled' in r) return
-      setReports((prev) => [r, ...prev].slice(0, 5))
-      await refresh()
+      if (!r.ok) {
+        setError(r.error ?? '读不了这张表')
+        return
+      }
+      setImportPv(r)
     } catch (e) {
       setError(cleanError(e))
     } finally {
       setBusy('')
     }
+  }
+
+  const confirmImport = async () => {
+    if (!importPv?.token) return
+    setBusy('in-commit')
+    try {
+      const r = await window.ledgerApi.commitImport(importPv.token)
+      setImportPv(null)
+      if ('error' in r) {
+        setError(r.error)
+        return
+      }
+      setReports((prev) => [r, ...prev].slice(0, 5))
+      await refresh()
+    } finally {
+      setBusy('')
+    }
+  }
+
+  /* ---------------- 方向二：软件 → 表 ---------------- */
+
+  const startWriteBack = async (kind: ImportKind) => {
+    if (!CAN_WRITE_BACK[kind]) return
+    setBusy(`out-${kind}`)
+    setError('')
+    setOutMsg('')
+    try {
+      if (kind === 'income') {
+        const p = await window.ledgerApi.previewWriteback()
+        if (!p.ok) {
+          setError(p.error ?? '读不了收入表')
+          return
+        }
+        if (!p.diffs || p.diffs.length === 0) {
+          setOutMsg(`收入表跟账本这 ${p.days ?? 0} 天已经一致，没有要写的格子。`)
+          return
+        }
+        setIncPv(p)
+        return
+      }
+
+      let p = await window.expenseApi.preview(month)
+      if (!p.ok && (p.error ?? '').includes('还没指定支出表')) {
+        const picked = await window.expenseApi.pick()
+        if (!('file' in picked)) return
+        p = await window.expenseApi.preview(month)
+      }
+      if (!p.ok) {
+        setError(p.error ?? '读不了支出表')
+        return
+      }
+      const cells = p.cells ?? []
+      if (cells.length === 0) {
+        setOutMsg(`${month} 没有可写的进货。`)
+        return
+      }
+      if ((p.conflictCount ?? 0) === 0) {
+        await commitExpense(
+          cells.map((c) => ({ sheet: c.sheet, ref: c.ref, next: c.next }))
+        )
+        return
+      }
+      const init: Record<string, number | null> = {}
+      for (const c of cells) init[cellKey(c)] = c.conflict ? null : c.next
+      setExpChoice(init)
+      setExpPv(p)
+    } catch (e) {
+      setError(cleanError(e))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const commitExpense = async (decisions: ExpenseDecision[]) => {
+    setBusy('out-commit')
+    try {
+      const res = await window.expenseApi.commit(decisions)
+      setExpPv(null)
+      if (res.ok) {
+        setOutMsg(
+          `支出表写了 ${res.written} 格${res.kept ? `，保留原值 ${res.kept} 格` : ''}。备份：${res.backup}`
+        )
+        await refresh()
+      } else {
+        setError(`写支出表失败：${res.error}`)
+      }
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const confirmWriteBack = async () => {
+    if (incPv?.diffs) {
+      const dates = Array.from(new Set(incPv.diffs.map((d) => d.date)))
+      setBusy('out-commit')
+      try {
+        const w = await window.ledgerApi.runWriteback(dates)
+        setIncPv(null)
+        if (w.ok) {
+          setOutMsg(`收入表写了 ${w.rows} 天。备份：${w.backup ?? '—'}`)
+          await refresh()
+        } else {
+          setError(`写收入表失败：${w.error ?? '原因不明'}`)
+        }
+      } finally {
+        setBusy('')
+      }
+      return
+    }
+    if (expPv?.cells) {
+      await commitExpense(
+        expPv.cells.map((c) => ({ sheet: c.sheet, ref: c.ref, next: expChoice[cellKey(c)] ?? null }))
+      )
+    }
+  }
+
+  const setAllExpConflicts = (useNew: boolean) => {
+    if (!expPv?.cells) return
+    const next: Record<string, number | null> = {}
+    for (const c of expPv.cells) next[cellKey(c)] = c.conflict ? (useNew ? c.next : null) : c.next
+    setExpChoice(next)
   }
 
   const rows = payable.filter((p) => Math.abs(p.payable) >= 0.01).slice(0, 20)
@@ -79,19 +232,43 @@ export default function LedgerPanel() {
         </div>
       </div>
 
+      <div className="ledger-dir-tip">
+        这一页管「表和软件怎么对齐」，两个方向都先说清楚要改什么，你点了确认才动。
+        <b>从表导入</b>=表覆盖软件；<b>写回到表</b>=软件覆盖表。
+      </div>
+
       <div className="ledger-import-grid">
         {(['income', 'expense', 'quotes'] as ImportKind[]).map((kind) => (
           <div className="ledger-import-card" key={kind}>
             <div className="ledger-import-title">{KIND_LABEL[kind]}</div>
             <div className="ledger-import-hint">{KIND_HINT[kind]}</div>
-            <button className="btn" disabled={busy !== ''} onClick={() => void doImport(kind)}>
-              {busy === kind ? '读取中…' : '导入'}
-            </button>
+            <div className="ledger-dir">
+              <button
+                className="btn btn-ghost"
+                disabled={busy !== ''}
+                onClick={() => void startImport(kind)}
+              >
+                {busy === `in-${kind}` ? '读取中…' : '← 从表导入'}
+              </button>
+              {CAN_WRITE_BACK[kind] && (
+                <button
+                  className="btn btn-ghost"
+                  disabled={busy !== ''}
+                  onClick={() => void startWriteBack(kind)}
+                >
+                  {busy === `out-${kind}` ? '比对中…' : '写回到表 →'}
+                </button>
+              )}
+            </div>
+            {!CAN_WRITE_BACK[kind] && (
+              <div className="ledger-dir-note">只读价库，不回写原件。</div>
+            )}
           </div>
         ))}
       </div>
 
       {error && <div className="chat-warn">⚠ {error}</div>}
+      {outMsg && <div className="ledger-note">{outMsg}</div>}
 
       {reports.map((r, i) => (
         <div className="ledger-report" key={`${r.file}-${i}`}>
@@ -210,6 +387,207 @@ export default function LedgerPanel() {
             </div>
           </section>
         </>
+      )}
+
+      {/* ---------- 导入防线：表 → 软件 ---------- */}
+      {importPv && (
+        <div className="ent-mask" onClick={() => (busy ? null : setImportPv(null))}>
+          <div className="ent-dialog exp-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3>
+              {KIND_LABEL[importPv.kind ?? 'income']} · {importPv.file}
+            </h3>
+            <p className="exp-lead">
+              这张表能读进 <b>{importPv.total ?? 0}</b> 条。跟软件现在存的比：
+              <b>{importPv.changeCount ?? 0}</b> 处会改，
+              <b>{importPv.addCount ?? 0}</b> 处是新增。
+              <span className="exp-warn">
+                {' '}
+                确认后就是「表覆盖软件」——软件里跟表不一样的地方会被换掉。表里没有的天不会删。
+              </span>
+            </p>
+            {importPv.warnings && importPv.warnings.length > 0 && (
+              <ul className="ledger-warn-list">
+                {importPv.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            )}
+
+            <div className="exp-list">
+              <div className="exp-row exp-head">
+                <span>对象</span>
+                <span>项目</span>
+                <span>类型</span>
+                <span>软件现值</span>
+                <span>表里的值</span>
+                <span>差</span>
+              </div>
+              {(importPv.diffs ?? []).slice(0, 200).map((d, i) => (
+                <div className="exp-row" key={`${d.key}-${d.field}-${i}`}>
+                  <span>{d.label}</span>
+                  <span className="exp-name">{d.field}</span>
+                  <span className="exp-ref">{d.kind === 'add' ? '新增' : '改动'}</span>
+                  <span className="exp-old">{d.old === '' ? '(无)' : d.old}</span>
+                  <span className="exp-new">{d.next}</span>
+                  <span className="exp-ref">
+                    {d.old === '' ? '—' : (Number(d.next) - Number(d.old)).toFixed(2)}
+                  </span>
+                </div>
+              ))}
+              {(importPv.diffs ?? []).length === 0 && (
+                <div className="exp-row">
+                  <span className="exp-ref">没有差异，这张表跟软件一致。</span>
+                </div>
+              )}
+              {(importPv.diffs ?? []).length > 200 && (
+                <div className="exp-row">
+                  <span className="exp-ref">还有 {(importPv.diffs ?? []).length - 200} 处没列出来…</span>
+                </div>
+              )}
+            </div>
+
+            <div className="ent-dialog-foot exp-foot">
+              <span className="exp-gap" />
+              <button className="btn btn-ghost" onClick={() => setImportPv(null)}>
+                取消
+              </button>
+              <button className="btn" onClick={() => void confirmImport()} disabled={busy !== ''}>
+                {busy === 'in-commit' ? '导入中…' : '确认导入'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- 写回防线：软件 → 收入表 ---------- */}
+      {incPv?.diffs && (
+        <div className="ent-mask" onClick={() => (busy ? null : setIncPv(null))}>
+          <div className="ent-dialog exp-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3>
+              写收入表 · 要改 {new Set(incPv.diffs.map((d) => d.date)).size} 天、
+              {incPv.diffs.length} 格
+            </h3>
+            <p className="exp-lead">
+              左边是表里现在的数，右边是软件里的数，不一样才列出来。写之前自动把原表复制到「备份」文件夹。
+              <span className="exp-warn">
+                {' '}
+                如果这些数是你刚在 WPS 里改的，别点确认——那种情况应该走「从表导入」。
+              </span>
+            </p>
+            <div className="exp-list">
+              <div className="exp-row exp-head">
+                <span>日期</span>
+                <span>列</span>
+                <span>行</span>
+                <span>表里现值</span>
+                <span>软件值</span>
+                <span>差</span>
+              </div>
+              {incPv.diffs.slice(0, 200).map((d) => (
+                <div className="exp-row" key={`${d.date}-${d.col}`}>
+                  <span>{d.date.slice(5)}</span>
+                  <span className="exp-name">{d.label}</span>
+                  <span className="exp-ref">第{d.row}行</span>
+                  <span className="exp-old">{d.old === '' ? '(空)' : d.old}</span>
+                  <span className="exp-new">{d.next.toFixed(2)}</span>
+                  <span className="exp-ref">
+                    {d.old === '' ? '新增' : (d.next - Number(d.old)).toFixed(2)}
+                  </span>
+                </div>
+              ))}
+              {incPv.diffs.length > 200 && (
+                <div className="exp-row">
+                  <span className="exp-ref">还有 {incPv.diffs.length - 200} 格没列出来…</span>
+                </div>
+              )}
+            </div>
+            <div className="ent-dialog-foot exp-foot">
+              <span className="exp-gap" />
+              <button className="btn btn-ghost" onClick={() => setIncPv(null)}>
+                取消
+              </button>
+              <button className="btn" onClick={() => void confirmWriteBack()} disabled={busy !== ''}>
+                {busy === 'out-commit' ? '写入中…' : '确认写入'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- 写回防线：软件 → 支出表 ---------- */}
+      {expPv?.cells && (
+        <div className="ent-mask" onClick={() => (busy ? null : setExpPv(null))}>
+          <div className="ent-dialog exp-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3>写支出表 · {expPv.conflictCount} 格跟表里原来的数不一样</h3>
+            <p className="exp-lead">
+              共 {expPv.cells.length} 格要写，其中 {expPv.conflictCount} 格表里原来就有数。
+              下面只列有冲突的，默认「保留原值」，想用软件这边的数就点一下。
+              {expPv.unknown && expPv.unknown.length > 0 && (
+                <span className="exp-warn">
+                  {' '}
+                  另有 {expPv.unknown.length} 个供货商表里找不到，不写：{expPv.unknown.slice(0, 4).join('、')}
+                  {expPv.unknown.length > 4 ? ' 等' : ''}
+                </span>
+              )}
+            </p>
+            <div className="exp-list">
+              <div className="exp-row exp-head">
+                <span>日期</span>
+                <span>供货商</span>
+                <span>格子</span>
+                <span>表里原值</span>
+                <span>软件值</span>
+                <span>用哪个</span>
+              </div>
+              {expPv.cells
+                .filter((c) => c.conflict)
+                .map((c) => {
+                  const k = cellKey(c)
+                  const useNew = expChoice[k] !== null
+                  return (
+                    <div className="exp-row" key={k}>
+                      <span>{c.date.slice(5)}</span>
+                      <span className="exp-name">{c.supplier}</span>
+                      <span className="exp-ref">
+                        {c.sheet} {c.ref}
+                      </span>
+                      <span className="exp-old">{c.formula ? `公式 ${c.formula}` : c.old}</span>
+                      <span className="exp-new">{c.next.toFixed(2)}</span>
+                      <span className="exp-pick">
+                        <button
+                          className={`exp-opt${useNew ? ' on' : ''}`}
+                          onClick={() => setExpChoice((p) => ({ ...p, [k]: c.next }))}
+                        >
+                          软件
+                        </button>
+                        <button
+                          className={`exp-opt${useNew ? '' : ' on'}`}
+                          onClick={() => setExpChoice((p) => ({ ...p, [k]: null }))}
+                        >
+                          原值
+                        </button>
+                      </span>
+                    </div>
+                  )
+                })}
+            </div>
+            <div className="ent-dialog-foot exp-foot">
+              <button className="btn btn-ghost" onClick={() => setAllExpConflicts(true)}>
+                冲突全部用软件值
+              </button>
+              <button className="btn btn-ghost" onClick={() => setAllExpConflicts(false)}>
+                冲突全部保留
+              </button>
+              <span className="exp-gap" />
+              <button className="btn btn-ghost" onClick={() => setExpPv(null)}>
+                取消
+              </button>
+              <button className="btn" onClick={() => void confirmWriteBack()} disabled={busy !== ''}>
+                {busy === 'out-commit' ? '写入中…' : '确认写入'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

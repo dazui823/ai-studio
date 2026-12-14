@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { EntryDraft, SalesDay } from '../../main/services/ledger.service'
-import type {
-  WritebackConfig,
-  WritebackResult
-} from '../../main/services/ledger-writeback.service'
+import type { WritebackConfig } from '../../main/services/ledger-writeback.service'
 import { cellNum, evaluate, round2 } from '../src/utils/calc'
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六']
@@ -197,7 +194,6 @@ export default function EntryPanel() {
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
   const [cfg, setCfg] = useState<WritebackConfig | null>(null)
-  const [wb, setWb] = useState<WritebackResult | null>(null)
   const [showFlow, setShowFlow] = useState(true)
   const [dialog, setDialog] = useState<DialogState | null>(null)
 
@@ -389,7 +385,6 @@ export default function EntryPanel() {
   const commit = async () => {
     setSaving(true)
     setMsg('')
-    setWb(null)
     try {
       const settled = reflow(rows, autos).rows
       const items = settled
@@ -418,21 +413,14 @@ export default function EntryPanel() {
           }
         }))
       const res = await window.ledgerApi.saveSales(items)
-      const w = await window.ledgerApi.runWriteback(res.dates)
-      setWb(w)
-
-      const lines = [`账本已写入 ${res.saved} 天。`]
-      if (w.ok) {
-        lines.push(`收入表已同步 ${w.rows} 行。`)
-        if (w.backup) lines.push(`原表备份在：${w.backup}`)
-      } else {
-        lines.push(`但写回 Excel 没成功：${w.error ?? '原因不明'}`)
-        lines.push('账本里的数没问题，等你处理完 Excel 再点保存补齐。')
-      }
+      // 3.1-M4b：保存不再顺手改 Excel，纯手动点「写入收入表」
       setDialog({
-        title: w.ok ? '已保存' : '账本存了，Excel 没写成',
-        lines,
-        tone: w.ok ? 'info' : 'error',
+        title: '账本已存',
+        lines: [
+          `账本已写入 ${res.saved} 天。`,
+          'Excel 这次没动。要同步到收入表，点下面那个「写入收入表」。'
+        ],
+        tone: 'info',
         okText: '好',
         cancelText: null
       })
@@ -516,11 +504,7 @@ export default function EntryPanel() {
     setMsg('已更换要同步的收入表')
   }
 
-  const toggleWriteback = async () => {
-    if (!cfg) return
-    const next = await window.ledgerApi.setWriteback({ enabled: !cfg.enabled })
-    setCfg(next)
-  }
+  /* 3.1-M4c：写回收入表挪到「导入」页统一管，这页不再留按钮 */
 
   const doRestore = () => {
     const d = draft
@@ -601,9 +585,9 @@ export default function EntryPanel() {
 
       <div className="ent-wb">
         <div className="ent-wb-left">
-          <span className={cfg?.enabled ? 'ent-dot on' : 'ent-dot off'} />
+          <span className={cfg?.incomeFile ? 'ent-dot on' : 'ent-dot off'} />
           <div>
-            <strong>{cfg?.enabled ? '保存时自动写回 Excel' : '写回已关闭'}</strong>
+            <strong>收入表 · 纯手动同步</strong>
             <div className="ent-wb-path">
               {cfg?.incomeFile || '还没绑定收入表，先点右边「选择收入表」'}
             </div>
@@ -616,9 +600,7 @@ export default function EntryPanel() {
           <button className="btn btn-ghost" onClick={pickFile}>
             选择收入表
           </button>
-          <button className="btn btn-ghost" onClick={toggleWriteback}>
-            {cfg?.enabled ? '关闭写回' : '开启写回'}
-          </button>
+          <span className="ledger-dir-note">写回表请去左侧「导入」页</span>
         </div>
       </div>
 
@@ -744,8 +726,6 @@ export default function EntryPanel() {
           </div>
         </div>
       )}
-
-      {wb && <div className="ent-note">备份：{wb.backup ?? '—'}</div>}
     </div>
   )
 }

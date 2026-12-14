@@ -11,7 +11,7 @@ import {
   type QuoteItem,
   type SalesDay
 } from './ledger.service'
-import { logInfo } from './logger.service'
+import { logInfo, reportError } from './logger.service'
 import { saveWritebackConfig } from './ledger-writeback.service'
 
 /**
@@ -454,6 +454,227 @@ const TITLES: Record<ImportKind, string> = {
   quotes: '选择同类产品价格对比表'
 }
 
+/* ------------------- 导入防线：先看差异，再落库（3.1-M4c） ------------------- */
+
+export interface ImportDiff {
+  key: string
+  label: string
+  field: string
+  /** 软件里的现值，空字符串=软件里还没有这天/这家 */
+  old: string
+  next: string
+  kind: 'add' | 'change'
+}
+
+export interface ImportPreview {
+  ok: boolean
+  kind?: ImportKind
+  file?: string
+  /** 确认时拿它换回这份解析结果 */
+  token?: string
+  total?: number
+  addCount?: number
+  changeCount?: number
+  diffs?: ImportDiff[]
+  warnings?: string[]
+  error?: string
+}
+
+/**
+ * 预览阶段解析出来的东西先压在这里，确认时按 token 取。
+ * 关键：确认写进库的，就是刚才给人看的那一份，不会二次解析、不会中途变数。
+ */
+const pendingImports = new Map<
+  string,
+  {
+    kind: ImportKind
+    filePath: string
+    patch: Partial<Awaited<ReturnType<typeof readLedger>>>
+    report: ImportReport
+    at: number
+  }
+>()
+
+const TOKEN_TTL = 10 * 60 * 1000
+
+function n2(n: number): string {
+  return (Math.round(n * 100) / 100).toFixed(2)
+}
+
+function diffIncome(next: SalesDay[], cur: SalesDay[]): ImportDiff[] {
+  const old = new Map(cur.map((s) => [s.date, s]))
+  const rev = (s: SalesDay): number => (s.dining ?? 0) + (s.lodging ?? 0) + (s.banquet ?? 0)
+  const bal = (s: SalesDay): number =>
+    (s.balance?.wechat ?? 0) + (s.balance?.alipay ?? 0) + (s.balance?.cash ?? 0)
+  const out: ImportDiff[] = []
+  for (const n of next) {
+    const o = old.get(n.date)
+    const base: SalesDay | null = o ?? null
+    const pairs: Array<[string, number, number]> = [
+      ['营收', base ? rev(base) : 0, rev(n)],
+      ['优惠', base ? base.discount ?? 0 : 0, n.discount ?? 0],
+      ['招待', base ? base.hospitality ?? 0 : 0, n.hospitality ?? 0],
+      ['余额合计', base ? bal(base) : 0, bal(n)]
+    ]
+    for (const [field, a, b] of pairs) {
+      if (Math.abs(a - b) <= 0.005) continue
+      out.push({
+        key: n.date,
+        label: n.date.slice(5),
+        field,
+        old: base ? n2(a) : '',
+        next: n2(b),
+        kind: base ? 'change' : 'add'
+      })
+    }
+  }
+  return out
+}
+
+function diffExpense(
+  next: { purchases: PurchaseItem[] },
+  cur: PurchaseItem[]
+): { diffs: ImportDiff[]; onlyInApp: string[] } {
+  const agg = (list: PurchaseItem[]): Map<string, { amount: number; settle: number }> => {
+    const m = new Map<string, { amount: number; settle: number }>()
+    for (const p of list) {
+      const t = m.get(p.supplier) ?? { amount: 0, settle: 0 }
+      t.amount += p.amount ?? 0
+      t.settle += p.settle ?? 0
+      m.set(p.supplier, t)
+    }
+    return m
+  }
+  const a = agg(cur)
+  const b = agg(next.purchases)
+  const out: ImportDiff[] = []
+  const onlyInApp: string[] = []
+  const names = new Set<string>([...a.keys(), ...b.keys()])
+  for (const name of names) {
+    // 表里没有这家 → 导入不会写它，不能摆成「要清成 0」，那会骗人
+    if (!b.has(name)) {
+      if (a.has(name)) onlyInApp.push(name)
+      continue
+    }
+    const o = a.get(name) ?? { amount: 0, settle: 0 }
+    const n = b.get(name) ?? { amount: 0, settle: 0 }
+    const exists = a.has(name)
+    for (const [field, x, y] of [
+      ['进货', o.amount, n.amount],
+      ['结算', o.settle, n.settle]
+    ] as Array<[string, number, number]>) {
+      if (Math.abs(x - y) <= 0.005) continue
+      out.push({
+        key: name,
+        label: name,
+        field,
+        old: exists ? n2(x) : '',
+        next: n2(y),
+        kind: exists ? 'change' : 'add'
+      })
+    }
+  }
+  return { diffs: out, onlyInApp }
+}
+
+/** 第 1 步：选文件 → 解析 → 只比不写 */
+async function previewImport(kind: ImportKind, filePath: string): Promise<ImportPreview> {
+  try {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.readFile(filePath)
+    const data = await readLedger()
+    const report: ImportReport = {
+      kind,
+      file: basename(filePath),
+      sales: 0,
+      purchases: 0,
+      openings: 0,
+      quotes: 0,
+      warnings: []
+    }
+
+    let patch: Partial<Awaited<ReturnType<typeof readLedger>>> = {}
+    let diffs: ImportDiff[] = []
+    let total = 0
+
+    if (kind === 'income') {
+      const ws = wb.getWorksheet('Sheet1') ?? wb.worksheets[0]
+      const r = parseIncome(ws)
+      report.sales = r.sales.length
+      report.warnings.push(...r.warnings)
+      patch = { sales: r.sales }
+      diffs = diffIncome(r.sales, data.sales)
+      total = r.sales.length
+    } else if (kind === 'expense') {
+      const r = parseExpense(wb)
+      report.purchases = r.purchases.length
+      report.openings = r.openings.length
+      report.warnings.push(...r.warnings)
+      patch = { purchases: r.purchases, openings: r.openings }
+      const ex = diffExpense(r, data.purchases)
+      diffs = ex.diffs
+      if (ex.onlyInApp.length > 0) {
+        report.warnings.push(
+          `这 ${ex.onlyInApp.length} 个供货商只在软件里有、表里没有，导入不会动它们：${ex.onlyInApp
+            .slice(0, 6)
+            .join('、')}${ex.onlyInApp.length > 6 ? ' 等' : ''}`
+        )
+      }
+      total = r.purchases.length + r.openings.length
+    } else {
+      const r = parseQuotes(wb)
+      report.quotes = r.quotes.length
+      report.warnings.push(...r.warnings)
+      patch = { quotes: r.quotes }
+      total = r.quotes.length
+    }
+
+    const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    // 清掉过期的，别让内存里堆着半天的解析结果
+    for (const [k, v] of pendingImports) {
+      if (Date.now() - v.at > TOKEN_TTL) pendingImports.delete(k)
+    }
+    pendingImports.set(token, { kind, filePath, patch, report, at: Date.now() })
+
+    return {
+      ok: true,
+      kind,
+      file: report.file,
+      token,
+      total,
+      addCount: diffs.filter((d) => d.kind === 'add').length,
+      changeCount: diffs.filter((d) => d.kind === 'change').length,
+      diffs,
+      warnings: report.warnings
+    }
+  } catch (err) {
+    void reportError('ledger-import-preview', err)
+    const msg = err instanceof Error ? err.message : String(err)
+    return {
+      ok: false,
+      error: /EBUSY|EPERM|EACCES/i.test(msg) ? '这张表正被 WPS / Excel 打开，先关掉再导' : msg
+    }
+  }
+}
+
+/** 第 2 步：按 token 落库，写的就是刚才给人看的那份 */
+async function commitImport(token: string): Promise<ImportReport | { error: string }> {
+  const hit = pendingImports.get(token)
+  if (!hit) return { error: '这次预览已经过期了，重新选一次文件' }
+  if (Date.now() - hit.at > TOKEN_TTL) {
+    pendingImports.delete(token)
+    return { error: '这次预览超过 10 分钟了，重新选一次文件' }
+  }
+  pendingImports.delete(token)
+  await applyPatch(hit.patch)
+  if (hit.kind === 'income') await saveWritebackConfig({ incomeFile: hit.filePath })
+  void logInfo(
+    'ledger',
+    `import-confirm ${hit.kind} file=${hit.report.file} sales=${hit.report.sales} purchases=${hit.report.purchases} openings=${hit.report.openings} quotes=${hit.report.quotes}`
+  )
+  return hit.report
+}
+
 export function registerLedgerImportIpc(): void {
   ipcMain.handle(
     'ledger:import',
@@ -466,5 +687,23 @@ export function registerLedgerImportIpc(): void {
       if (res.canceled || res.filePaths.length === 0) return { canceled: true }
       return runImport(kind, res.filePaths[0])
     }
+  )
+
+  ipcMain.handle(
+    'ledger:import:preview',
+    async (_e, kind: ImportKind): Promise<ImportPreview | { canceled: true }> => {
+      const res = await dialog.showOpenDialog({
+        title: TITLES[kind] ?? '选择 Excel 文件',
+        properties: ['openFile'],
+        filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }]
+      })
+      if (res.canceled || res.filePaths.length === 0) return { canceled: true }
+      return previewImport(kind, res.filePaths[0])
+    }
+  )
+
+  ipcMain.handle(
+    'ledger:import:commit',
+    async (_e, token: string): Promise<ImportReport | { error: string }> => commitImport(token)
   )
 }

@@ -21,9 +21,19 @@ import type {
   PurchaseItem,
   SalesInput
 } from '../main/services/ledger.service'
-import type { ImportKind, ImportReport } from '../main/services/ledger-import.service'
+import type {
+  ImportKind,
+  ImportPreview,
+  ImportReport
+} from '../main/services/ledger-import.service'
+import type {
+  ExpenseDecision,
+  ExpensePreview,
+  ExpenseCommitResult
+} from '../main/services/expense-writeback.service'
 import type {
   WritebackConfig,
+  WritebackPreview,
   WritebackResult
 } from '../main/services/ledger-writeback.service'
 
@@ -174,6 +184,12 @@ contextBridge.exposeInMainWorld('ledgerApi', {
   dashboard: () => ipcRenderer.invoke('ledger:dashboard') as Promise<DashboardData>,
   import: (kind: ImportKind) =>
     ipcRenderer.invoke('ledger:import', kind) as Promise<ImportReport | { canceled: true }>,
+  previewImport: (kind: ImportKind) =>
+    ipcRenderer.invoke('ledger:import:preview', kind) as Promise<
+      ImportPreview | { canceled: true }
+    >,
+  commitImport: (token: string) =>
+    ipcRenderer.invoke('ledger:import:commit', token) as Promise<ImportReport | { error: string }>,
   saveSales: (items: SalesInput[]) =>
     ipcRenderer.invoke('ledger:saveSales', items) as Promise<{ saved: number; dates: string[] }>,
   writebackConfig: () => ipcRenderer.invoke('ledger:writeback:config') as Promise<WritebackConfig>,
@@ -183,6 +199,8 @@ contextBridge.exposeInMainWorld('ledgerApi', {
     ipcRenderer.invoke('ledger:writeback:set', patch) as Promise<WritebackConfig>,
   runWriteback: (dates?: string[]) =>
     ipcRenderer.invoke('ledger:writeback:run', dates) as Promise<WritebackResult>,
+  previewWriteback: (dates?: string[]) =>
+    ipcRenderer.invoke('ledger:writeback:preview', dates) as Promise<WritebackPreview>,
   saveDraft: (draft: EntryDraft) =>
     ipcRenderer.invoke('ledger:draft:save', draft) as Promise<void>,
   loadDraft: () => ipcRenderer.invoke('ledger:draft:load') as Promise<EntryDraft | null>,
@@ -198,5 +216,14 @@ contextBridge.exposeInMainWorld('ledgerApi', {
   saveLoan: (input: LoanInput) => ipcRenderer.invoke('ledger:loan:save', input) as Promise<LoanItem>,
   deleteLoan: (id: string) => ipcRenderer.invoke('ledger:loan:delete', id) as Promise<boolean>,
   suppliers: () => ipcRenderer.invoke('ledger:suppliers') as Promise<string[]>
+})
+
+contextBridge.exposeInMainWorld('expenseApi', {
+  preview: (month: string) => ipcRenderer.invoke('expense:preview', month) as Promise<ExpensePreview>,
+  commit: (decisions: ExpenseDecision[]) =>
+    ipcRenderer.invoke('expense:commit', decisions) as Promise<ExpenseCommitResult>,
+  pick: () =>
+    ipcRenderer.invoke('expense:pick') as Promise<{ file: string } | { canceled: true }>,
+  config: () => ipcRenderer.invoke('expense:config') as Promise<WritebackConfig>
 })
 

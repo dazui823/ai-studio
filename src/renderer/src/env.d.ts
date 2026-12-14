@@ -21,11 +21,21 @@ import type {
   PurchaseItem,
   SalesInput
 } from '../../main/services/ledger.service'
-import type { ImportKind, ImportReport } from '../../main/services/ledger-import.service'
+import type {
+  ImportKind,
+  ImportPreview,
+  ImportReport
+} from '../../main/services/ledger-import.service'
 import type {
   WritebackConfig,
+  WritebackPreview,
   WritebackResult
 } from '../../main/services/ledger-writeback.service'
+import type {
+  ExpenseCommitResult,
+  ExpenseDecision,
+  ExpensePreview
+} from '../../main/services/expense-writeback.service'
 
 declare global {
   interface Window {
@@ -126,11 +136,14 @@ declare global {
       reset: () => Promise<void>
       dashboard: () => Promise<DashboardData>
       import: (kind: ImportKind) => Promise<ImportReport | { canceled: true }>
+      previewImport: (kind: ImportKind) => Promise<ImportPreview | { canceled: true }>
+      commitImport: (token: string) => Promise<ImportReport | { error: string }>
       saveSales: (items: SalesInput[]) => Promise<{ saved: number; dates: string[] }>
       writebackConfig: () => Promise<WritebackConfig>
       pickWritebackFile: () => Promise<WritebackConfig | { canceled: true }>
       setWriteback: (patch: Partial<WritebackConfig>) => Promise<WritebackConfig>
       runWriteback: (dates?: string[]) => Promise<WritebackResult>
+      previewWriteback: (dates?: string[]) => Promise<WritebackPreview>
       saveDraft: (draft: EntryDraft) => Promise<void>
       loadDraft: () => Promise<EntryDraft | null>
       clearDraft: () => Promise<void>
@@ -141,6 +154,12 @@ declare global {
       saveLoan: (input: LoanInput) => Promise<LoanItem>
       deleteLoan: (id: string) => Promise<boolean>
       suppliers: () => Promise<string[]>
+    }
+    expenseApi: {
+      preview: (month: string) => Promise<ExpensePreview>
+      commit: (decisions: ExpenseDecision[]) => Promise<ExpenseCommitResult>
+      pick: () => Promise<{ file: string } | { canceled: true }>
+      config: () => Promise<WritebackConfig>
     }
   }
 }

@@ -24,6 +24,8 @@ import { readLedger, type SalesDay } from './ledger.service'
 
 export interface WritebackConfig {
   incomeFile: string
+  /** 支出统计表，进货写回用 */
+  expenseFile: string
   enabled: boolean
 }
 
@@ -36,7 +38,26 @@ export interface WritebackResult {
   error?: string
 }
 
-const DEFAULT_CONFIG: WritebackConfig = { incomeFile: '', enabled: true }
+/** 手动写回前的比对结果：一格一条，old=表里现值，next=软件值 */
+export interface WritebackDiff {
+  date: string
+  row: number
+  col: number
+  label: string
+  old: string
+  next: number
+}
+
+export interface WritebackPreview {
+  ok: boolean
+  file?: string
+  days?: number
+  diffs?: WritebackDiff[]
+  missing?: string[]
+  error?: string
+}
+
+const DEFAULT_CONFIG: WritebackConfig = { incomeFile: '', expenseFile: '', enabled: true }
 
 /** 收入表里要写的列（1-based） */
 const COL = {
@@ -74,6 +95,7 @@ export async function readWritebackConfig(): Promise<WritebackConfig> {
     const c = JSON.parse(raw) as Partial<WritebackConfig>
     return {
       incomeFile: typeof c.incomeFile === 'string' ? c.incomeFile : '',
+      expenseFile: typeof c.expenseFile === 'string' ? c.expenseFile : '',
       enabled: c.enabled !== false
     }
   } catch {
@@ -143,6 +165,137 @@ function cloneStyle(style: Partial<ExcelJS.Style>): Partial<ExcelJS.Style> {
   return JSON.parse(JSON.stringify(style)) as Partial<ExcelJS.Style>
 }
 
+/** 要写哪 14 列，以及表头叫法 */
+const COL_LABEL: Array<[number, string]> = [
+  [COL.inWechat, '微信进账'],
+  [COL.inAlipay, '支付宝进账'],
+  [COL.inCash, '现金进账'],
+  [COL.outWechat, '微信支出'],
+  [COL.outAlipay, '支付宝支出'],
+  [COL.outCash, '现金支出'],
+  [COL.balanceWechat, '微信余额'],
+  [COL.balanceAlipay, '支付宝余额'],
+  [COL.balanceCash, '现金余额'],
+  [COL.dining, '餐饮'],
+  [COL.lodging, '住宿'],
+  [COL.banquet, '婚宴大厅'],
+  [COL.discount, '优惠赠送抹零'],
+  [COL.hospitality, '宴请招待']
+]
+
+function valOf(s: SalesDay, col: number): number {
+  switch (col) {
+    case COL.inWechat:
+      return s.inflow?.wechat ?? 0
+    case COL.inAlipay:
+      return s.inflow?.alipay ?? 0
+    case COL.inCash:
+      return s.inflow?.cash ?? 0
+    case COL.outWechat:
+      return s.outflow?.wechat ?? 0
+    case COL.outAlipay:
+      return s.outflow?.alipay ?? 0
+    case COL.outCash:
+      return s.outflow?.cash ?? 0
+    case COL.balanceWechat:
+      return s.balance?.wechat ?? 0
+    case COL.balanceAlipay:
+      return s.balance?.alipay ?? 0
+    case COL.balanceCash:
+      return s.balance?.cash ?? 0
+    case COL.dining:
+      return s.dining ?? 0
+    case COL.lodging:
+      return s.lodging ?? 0
+    case COL.banquet:
+      return s.banquet ?? 0
+    case COL.discount:
+      return s.discount ?? 0
+    case COL.hospitality:
+      return s.hospitality ?? 0
+    default:
+      return 0
+  }
+}
+
+/** ExcelJS 单元格的数值：普通数字 / 公式结果 / 数字字符串；空或公式无缓存的返回 null */
+function cellNumOf(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null
+  if (v && typeof v === 'object') {
+    const r = (v as { result?: unknown }).result
+    if (typeof r === 'number') return r
+    return null
+  }
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v)
+  return null
+}
+
+/**
+ * 手动写回的比对：只读不改。
+ * 把「表里现在是多少」和「软件这边是多少」逐格摆出来，人看过再决定写不写。
+ */
+export async function writebackIncomePreview(
+  days: SalesDay[],
+  onlyDates?: string[]
+): Promise<WritebackPreview> {
+  const targets =
+    onlyDates && onlyDates.length > 0 ? days.filter((d) => onlyDates.includes(d.date)) : days
+  const cfg = await readWritebackConfig()
+  if (!cfg.incomeFile) return { ok: false, error: '还没指定收入表' }
+  if (!existsSync(cfg.incomeFile)) {
+    return { ok: false, error: `找不到收入表：${cfg.incomeFile}` }
+  }
+  try {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.readFile(cfg.incomeFile)
+    const ws = wb.getWorksheet('Sheet1') ?? wb.worksheets[0]
+    if (!ws) return { ok: false, error: '收入表里找不到 Sheet1' }
+
+    const rowOf = new Map<string, number>()
+    ws.eachRow((row, rowNumber) => {
+      if (rowNumber < 4) return
+      const d = cellDate(row.getCell(1).value)
+      if (d) rowOf.set(d, rowNumber)
+    })
+    const rowForDate = (date: string): number | null => {
+      const hit = rowOf.get(date)
+      if (hit) return hit
+      const d = Number(date.slice(8, 10))
+      if (!d) return null
+      const guess = 3 + d
+      const a = ws.getCell(guess, 1).value
+      return a === null || a === undefined ? guess : null
+    }
+
+    const diffs: WritebackDiff[] = []
+    const missing: string[] = []
+    let daysCount = 0
+    for (const s of targets) {
+      const r = rowForDate(s.date)
+      if (!r) {
+        missing.push(s.date)
+        continue
+      }
+      daysCount++
+      for (const [col, label] of COL_LABEL) {
+        const cur = cellNumOf(ws.getCell(r, col).value)
+        const next = Math.round(valOf(s, col) * 100) / 100
+        if (cur === null && next === 0) continue
+        if (cur !== null && Math.abs(cur - next) <= 0.005) continue
+        diffs.push({ date: s.date, row: r, col, label, old: cur === null ? '' : String(cur), next })
+      }
+    }
+    return { ok: true, file: cfg.incomeFile, days: daysCount, diffs, missing }
+  } catch (err) {
+    void reportError('ledger-writeback-preview', err)
+    const msg = err instanceof Error ? err.message : String(err)
+    return {
+      ok: false,
+      error: /EBUSY|EPERM|EACCES/i.test(msg) ? '收入表正被 WPS / Excel 打开，先关掉' : msg
+    }
+  }
+}
+
 export async function writebackIncome(
   days: SalesDay[],
   onlyDates?: string[]
@@ -151,7 +304,7 @@ export async function writebackIncome(
   const targets =
     onlyDates && onlyDates.length > 0 ? days.filter((d) => onlyDates.includes(d.date)) : days
   const cfg = await readWritebackConfig()
-  if (!cfg.enabled) return { ok: false, error: '写回开关是关的' }
+  // 3.1-M4b：写回已改成纯手动（点「写入收入表」才执行），enabled 开关不再拦人
   if (!cfg.incomeFile) return { ok: false, error: '还没指定收入表，先去账本页导入一次收入表' }
   if (!existsSync(cfg.incomeFile)) {
     return { ok: false, error: `找不到收入表：${cfg.incomeFile}` }
@@ -313,4 +466,12 @@ export function registerLedgerWritebackIpc(): void {
     const data = await readLedger()
     return writebackIncome(data.sales, Array.isArray(dates) ? dates : undefined)
   })
+
+  ipcMain.handle(
+    'ledger:writeback:preview',
+    async (_e, dates?: string[]): Promise<WritebackPreview> => {
+      const data = await readLedger()
+      return writebackIncomePreview(data.sales, Array.isArray(dates) ? dates : undefined)
+    }
+  )
 }

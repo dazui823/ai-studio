@@ -17,6 +17,7 @@ import { registerAssetIpc } from './services/asset.service'
 import { registerLedgerIpc } from './services/ledger.service'
 import { registerLedgerImportIpc } from './services/ledger-import.service'
 import { registerLedgerWritebackIpc } from './services/ledger-writeback.service'
+import { registerExpenseWritebackIpc } from './services/expense-writeback.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 import {
   attachChildProcessLogging,
@@ -127,6 +128,7 @@ app.whenReady().then(() => {
   registerLedgerIpc()
   registerLedgerImportIpc()
   registerLedgerWritebackIpc()
+  registerExpenseWritebackIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()
   app.on('activate', () => {

@@ -194,6 +194,7 @@ export default function PurchasePanel() {
           <button className="btn btn-ghost" onClick={() => setMonth(todayStr().slice(0, 7))}>
             回到本月
           </button>
+          <span className="ledger-dir-note">写回支出表请去左侧「导入」页</span>
           <button className="btn" onClick={openNew}>
             ＋ 记一笔
           </button>
@@ -424,6 +425,7 @@ export default function PurchasePanel() {
           </div>
         </div>
       )}
+
     </div>
   )
 }
