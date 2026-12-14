@@ -39,6 +39,7 @@ import type {
 import type { EmployeeInput, SalaryData } from '../main/services/salary.service'
 import type { SalaryParams } from '../main/services/salary.calc'
 import type { QuoteData, QuoteInput } from '../main/services/quote.service'
+import type { DishData, DishInput } from '../main/services/dish.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -252,5 +253,12 @@ contextBridge.exposeInMainWorld('quoteApi', {
   save: (input: QuoteInput) => ipcRenderer.invoke('quote:save', input) as Promise<QuoteData>,
   remove: (id: string) => ipcRenderer.invoke('quote:delete', id) as Promise<QuoteData>,
   reset: () => ipcRenderer.invoke('quote:reset') as Promise<QuoteData>
+})
+
+contextBridge.exposeInMainWorld('dishApi', {
+  get: () => ipcRenderer.invoke('dish:get') as Promise<DishData>,
+  save: (input: DishInput) => ipcRenderer.invoke('dish:save', input) as Promise<DishData>,
+  remove: (id: string) => ipcRenderer.invoke('dish:delete', id) as Promise<DishData>,
+  reset: () => ipcRenderer.invoke('dish:reset') as Promise<DishData>
 })
 

@@ -38,6 +38,7 @@ import type {
 } from '../../main/services/expense-writeback.service'
 import type { EmployeeInput, SalaryData } from '../../main/services/salary.service'
 import type { QuoteData, QuoteInput } from '../../main/services/quote.service'
+import type { DishData, DishInput } from '../../main/services/dish.service'
 import type { SalaryParams } from '../../main/services/salary.calc'
 
 declare global {
@@ -181,6 +182,12 @@ declare global {
       save: (input: QuoteInput) => Promise<QuoteData>
       remove: (id: string) => Promise<QuoteData>
       reset: () => Promise<QuoteData>
+    }
+    dishApi: {
+      get: () => Promise<DishData>
+      save: (input: DishInput) => Promise<DishData>
+      remove: (id: string) => Promise<DishData>
+      reset: () => Promise<DishData>
     }
   }
 }

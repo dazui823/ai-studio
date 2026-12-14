@@ -5657,3 +5657,384 @@ textarea::placeholder {
   line-height: 1.6;
   color: var(--warn-deep);
 }
+
+/* ===== 菜品库（3.1-M8） ===== */
+.ds-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ds-page .pur-stats {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+/* 警示卡：亏损、缺行情 */
+.ds-stat-warn {
+  border-color: var(--danger) !important;
+  background: var(--danger-soft) !important;
+}
+
+.ds-cat {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ds-rate {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ds-rate-ok {
+  color: var(--success-deep);
+  background: var(--success-soft);
+}
+
+.ds-rate-thin {
+  color: var(--warn-deep);
+  background: var(--warn-soft);
+}
+
+.ds-rate-bad {
+  color: var(--danger-deep);
+  background: var(--danger-soft);
+}
+
+.ds-detail-row > td {
+  background: var(--bg-subtle);
+  padding: 10px 12px;
+}
+
+.ds-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ds-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-body);
+}
+
+.ds-chip b {
+  color: var(--text-strong);
+}
+
+.ds-chip i {
+  font-style: normal;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.ds-chip-miss {
+  border-color: var(--danger);
+  color: var(--danger-deep);
+}
+
+.ds-chip-sum {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+/* ---- 弹窗 ---- */
+.ds-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 24px;
+}
+
+.ds-modal {
+  width: 720px;
+  max-width: 94vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.ds-modal-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ds-modal-h h3 {
+  font-size: 15px;
+  color: var(--text-strong);
+}
+
+.ds-x {
+  border: none;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ds-modal-b {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ds-row {
+  display: flex;
+  gap: 12px;
+}
+
+.ds-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-field-wide {
+  flex: 2;
+}
+
+.ds-field input,
+.ds-field select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-card);
+  padding: 7px 9px;
+  font-size: 13px;
+  color: var(--text-strong);
+  font-family: inherit;
+}
+
+.ds-field input:focus,
+.ds-field select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.ds-field input:disabled {
+  background: var(--bg-subtle);
+  color: var(--text-faint);
+}
+
+.ds-lines {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-subtle);
+}
+
+.ds-lines-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-strong);
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+.ds-lines-hint {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.ds-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-line-sel {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-card);
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--text-strong);
+  font-family: inherit;
+}
+
+.ds-line-qty {
+  width: 92px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-card);
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--text-strong);
+  font-family: inherit;
+}
+
+.ds-line-unit {
+  width: 46px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ds-add {
+  align-self: flex-start;
+}
+
+.ds-warn {
+  font-size: 12px;
+  color: var(--warn-deep);
+}
+
+.ds-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary);
+  font-size: 12px;
+  color: var(--text-body);
+}
+
+.ds-preview b {
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.ds-modal-f {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-card-alt);
+}
+
+/* 主料 / 辅料 / 调料 三列 */
+.ds-cell {
+  vertical-align: top;
+  padding: 6px 8px;
+}
+
+.ds-none {
+  color: var(--text-faint);
+}
+
+.ds-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ds-mini-item {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-body);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ds-mini-item:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.ds-mini-miss {
+  border-color: var(--danger);
+  color: var(--danger-deep);
+}
+
+/* 「达标 9/12」里那个分母 */
+.ds-of {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+/* 辅料／调料／燃料输入框下面的「该类默认 X」 */
+.ds-field-hint {
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* 表格里的小按钮：别让 btn 的 10px 上下内边距把行撑高 */
+.btn-xs {
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  align-self: center;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* 表格里的按钮组不套用卡片那套（上边距 14px、右对齐） */
+.ds-table .qt-card-ops {
+  margin-top: 0;
+  gap: 4px;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.ds-detail-grp {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ds-detail-kind {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 18px;
+}
