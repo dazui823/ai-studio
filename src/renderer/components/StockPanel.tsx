@@ -1,35 +1,495 @@
-export default function StockPanel() {
+import { useEffect, useMemo, useState } from 'react'
+import type { StockViewPayload } from '../../main/services/stock.service'
+import type { QuoteRecord } from '../../main/services/quote.service'
+import { countAmount } from '../../main/services/stock.calc'
+import { latestPriceMap, priceKey } from '../../main/services/dish.calc'
+
+function money(n: number): string {
+  return n.toFixed(2)
+}
+
+function dayText(d: string): string {
+  return d ? d.slice(5) : '—'
+}
+
+function agoText(days: number): string {
+  if (days < 0) return '没盘过'
+  if (days === 0) return '今天'
+  return `${days} 天前`
+}
+
+/** 安全线那一格：改完失焦才落盘，别每敲一个字就写一次文件 */
+function SafetyCell({
+  product,
+  unit,
+  value,
+  onSave
+}: {
+  product: string
+  unit: string
+  value: number
+  onSave: (product: string, unit: string, qty: number) => void
+}) {
+  const [text, setText] = useState(value > 0 ? String(value) : '')
+
+  useEffect(() => {
+    setText(value > 0 ? String(value) : '')
+  }, [value])
+
+  const commit = (raw: string): void => {
+    const n = Number(raw)
+    const next = Number.isFinite(n) && n > 0 ? n : 0
+    if (next === value) return
+    onSave(product, unit, next)
+  }
+
   return (
-    <div className="qt-page">
+    <input
+      className="iv-safety"
+      type="number"
+      min={0}
+      step={1}
+      placeholder="不管"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={(e) => commit(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+      }}
+    />
+  )
+}
+
+export default function StockPanel() {
+  const [data, setData] = useState<StockViewPayload | null>(null)
+  const [quotes, setQuotes] = useState<QuoteRecord[]>([])
+  const [kw, setKw] = useState('')
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [draftDate, setDraftDate] = useState('')
+  const [draftNote, setDraftNote] = useState('')
+  const [qtyMap, setQtyMap] = useState<Record<string, string>>({})
+  const [pickKw, setPickKw] = useState('')
+
+  useEffect(() => {
+    void window.stockApi.view().then((d) => {
+      setData(d)
+      setDraftDate(d.today)
+    })
+    void window.quoteApi.get().then((d) => setQuotes(d.items))
+  }, [])
+
+  const priceMap = useMemo(() => latestPriceMap(quotes), [quotes])
+
+  const rows = data?.view.rows ?? []
+
+  const shown = useMemo(() => {
+    const k = kw.trim()
+    const list = k ? rows.filter((r) => r.product.includes(k)) : rows
+    return list.slice().sort((a, b) => {
+      // 缺货的、没行情的顶上，剩下的按金额从大到小——压钱多的先看见
+      const wa = (a.low ? 2 : 0) + (a.missing ? 1 : 0)
+      const wb = (b.low ? 2 : 0) + (b.missing ? 1 : 0)
+      if (wa !== wb) return wb - wa
+      return b.amount - a.amount
+    })
+  }, [rows, kw])
+
+  const draftLines = useMemo(() => {
+    const out: Array<{ product: string; unit: string; qty: number; price: number | null; amount: number }> = []
+    for (const [key, raw] of Object.entries(qtyMap)) {
+      const qty = Number(raw)
+      if (!Number.isFinite(qty) || qty <= 0) continue
+      const [product, unit] = key.split('|')
+      const hit = priceMap.get(priceKey(product, unit))
+      out.push({
+        product,
+        unit,
+        qty,
+        price: hit ? hit.price : null,
+        amount: hit ? Math.round(hit.price * qty * 100) / 100 : 0
+      })
+    }
+    return out.sort((a, b) => b.amount - a.amount)
+  }, [qtyMap, priceMap])
+
+  const draftTotal = useMemo(
+    () => Math.round(draftLines.reduce((s, l) => s + l.amount, 0) * 100) / 100,
+    [draftLines]
+  )
+
+  const pickList = useMemo(() => {
+    const items = data?.items ?? []
+    const k = pickKw.trim()
+    return k ? items.filter((it) => it.product.includes(k)) : items
+  }, [data, pickKw])
+
+  const saveSafety = async (product: string, unit: string, qty: number): Promise<void> => {
+    const next = await window.stockApi.safety(product, unit, qty)
+    setData(next)
+  }
+
+  const openCount = (): void => {
+    setError('')
+    setDraftNote('')
+    setQtyMap({})
+    setPickKw('')
+    setDraftDate(data?.today ?? '')
+    setOpen(true)
+  }
+
+  const submit = async (): Promise<void> => {
+    const lines = draftLines.map((l) => ({ product: l.product, unit: l.unit, qty: l.qty }))
+    if (lines.length === 0) {
+      setError('一样都没填数量，这条盘点没内容')
+      return
+    }
+    setBusy(true)
+    try {
+      const next = await window.stockApi.save({ date: draftDate, lines, note: draftNote })
+      setData(next)
+      setOpen(false)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeCount = async (id: string, date: string): Promise<void> => {
+    if (!window.confirm(`删掉 ${date} 这张盘点单？倒挤消耗会跟着变。`)) return
+    const next = await window.stockApi.remove(id)
+    setData(next)
+  }
+
+  if (!data) return <div className="qt-page">正在读库存…</div>
+
+  const v = data.view
+  const u = data.usage
+
+  return (
+    <div className="qt-page iv-page">
       <div className="ent-head">
         <div>
           <h2>库存报表</h2>
-          <p className="ent-sub">看手里还剩多少货、值多少钱，以及哪些放太久没动。</p>
+          <p className="ent-sub">
+            数一次盘一次件，看手里压了多少钱货、哪些该补了。消耗靠倒挤：期初 ＋ 进货 − 期末。
+          </p>
+        </div>
+        <div className="ent-actions">
+          <input
+            className="qt-search"
+            placeholder="搜品名"
+            value={kw}
+            onChange={(e) => setKw(e.target.value)}
+          />
+          <button className="btn btn-primary" onClick={openCount}>
+            ＋ 盘一次
+          </button>
         </div>
       </div>
 
-      <div className="empty-card">
-        <div className="empty-icon">📦</div>
-        <h3>库存还没接数据</h3>
-        <p>
-          现在账面上只有进货和结算，没有「还剩多少」这个数。要做库存，得先定清楚怎么记：
-        </p>
-        <ul className="empty-list">
-          <li>
-            <b>只记盘点</b>：每个月数一次，录「品名 + 数量 + 单价」，系统算库存金额，不做日增减。
-            省事，但月中看不见剩多少。
-          </li>
-          <li>
-            <b>进货入库 + 用料出库</b>：每次进货加、每道菜按菜谱扣。准，但前提是菜品库先建好、小票能对上。
-          </li>
-          <li>
-            <b>两者都要</b>：日常按出入库走，月底盘一次做校正，差的记成损耗。
-          </li>
-        </ul>
-        <p className="empty-hint">
-          这三条路工作量差挺多。你选哪条，我就按哪条做，别一次全上。
-        </p>
+      <div className="pur-stats">
+        <div className="pur-stat">
+          <span>库存总额</span>
+          <strong>{money(v.totalAmount)}</strong>
+          <em>{v.lastCountDate ? `按 ${v.lastCountDate} 盘点折算` : '还没盘过'}</em>
+        </div>
+        <div className="pur-stat">
+          <span>品项</span>
+          <strong>{v.rows.length}</strong>
+          <em>
+            {v.missingCount > 0 ? `${v.missingCount} 项没报价` : '都有进价'}
+          </em>
+        </div>
+        <div className={`pur-stat${v.lowCount > 0 ? ' ds-stat-warn' : ''}`}>
+          <span>低于安全线</span>
+          <strong>{v.lowCount}</strong>
+          <em>该补货了</em>
+        </div>
+        <div className={`pur-stat${v.staleCount > 0 ? ' iv-stat-warn' : ''}`}>
+          <span>超 30 天没盘</span>
+          <strong>{v.staleCount}</strong>
+          <em>数可能不准了</em>
+        </div>
       </div>
+
+      {u ? (
+        <div className="iv-usage">
+          <div className="iv-usage-h">
+            <b>上期消耗</b>
+            <span>
+              {u.fromDate} → {u.toDate}，共 {u.days} 天
+            </span>
+          </div>
+          <div className="iv-usage-line">
+            <span>
+              期初 <b>{money(u.openingAmount)}</b>
+            </span>
+            <i>＋</i>
+            <span>
+              进货 <b>{money(u.purchaseAmount)}</b>
+            </span>
+            <i>−</i>
+            <span>
+              期末 <b>{money(u.closingAmount)}</b>
+            </span>
+            <i>＝</i>
+            <span className="iv-usage-result">
+              吃了 <b>{money(u.usage)}</b>
+            </span>
+          </div>
+          <p className="iv-usage-note">
+            期初期末都按当前进价折算，这期间进价涨了或者降了，这个数会跟着偏一点。
+            {u.missingCount > 0 && ` 有 ${u.missingCount} 行没报价，没算进金额。`}
+          </p>
+        </div>
+      ) : (
+        <div className="iv-tip">
+          再盘一次就有上期消耗了——两次盘点之间，系统按「期初 ＋ 进货 − 期末」倒挤你实际吃了多少。
+        </div>
+      )}
+
+      <section className="sl-sec">
+        <div className="sl-sec-h">
+          <h3>库存清单</h3>
+          <span className="sl-sec-hint">
+            数量取每样最近一次盘点，金额按报价表最近一次进价折算。安全线填了才提醒，空着不管。
+          </span>
+        </div>
+        <div className="ent-table-wrap iv-table-wrap">
+          <table className="ent-table iv-table">
+            <colgroup>
+              <col style={{ width: 190 }} />
+              <col style={{ width: 60 }} />
+              <col style={{ width: 96 }} />
+              <col style={{ width: 84 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 84 }} />
+              <col style={{ width: 92 }} />
+              <col style={{ width: 84 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>品名</th>
+                <th>单位</th>
+                <th>最近盘点</th>
+                <th>进价</th>
+                <th>库存金额</th>
+                <th>安全线</th>
+                <th>上次盘于</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="pur-empty">
+                    {rows.length === 0
+                      ? '品档是空的。先到「食材报价表」记几条进价，这里会自动生成品档。'
+                      : '没搜到。'}
+                  </td>
+                </tr>
+              )}
+              {shown.map((r) => {
+                const key = `${r.product}|${r.unit}`
+                return (
+                  <tr key={key} className={r.low ? 'iv-row-low' : undefined}>
+                    <td className="pur-name">{r.product}</td>
+                    <td>{r.unit || '—'}</td>
+                    <td className="pur-num">{r.qty > 0 ? r.qty : '—'}</td>
+                    <td className="pur-num">{r.unitPrice !== null ? money(r.unitPrice) : '—'}</td>
+                    <td className="pur-num">{r.missing ? '算不准' : money(r.amount)}</td>
+                    <td>
+                      <SafetyCell
+                        product={r.product}
+                        unit={r.unit}
+                        value={r.safetyQty}
+                        onSave={(p, un, q) => void saveSafety(p, un, q)}
+                      />
+                    </td>
+                    <td className="iv-ago">{agoText(r.daysSince)}</td>
+                    <td>
+                      {r.missing ? (
+                        <span className="iv-tag iv-tag-warn">没报价</span>
+                      ) : r.low ? (
+                        <span className="iv-tag iv-tag-bad">该补</span>
+                      ) : r.daysSince < 0 ? (
+                        <span className="iv-tag">没盘过</span>
+                      ) : (
+                        <span className="iv-tag iv-tag-ok">正常</span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="sl-sec">
+        <div className="sl-sec-h">
+          <h3>盘点记录</h3>
+          <span className="sl-sec-hint">
+            一次盘点一条。盘错了删掉重盘，倒挤消耗会跟着改。
+          </span>
+        </div>
+        <div className="ent-table-wrap iv-wrap-auto">
+          <table className="ent-table iv-table-plain">
+            <colgroup>
+              <col style={{ width: 108 }} />
+              <col style={{ width: 68 }} />
+              <col style={{ width: 104 }} />
+              <col />
+              <col style={{ width: 72 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>盘点日</th>
+                <th>品项</th>
+                <th>折金额</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.counts.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="pur-empty">
+                    还没盘过。点右上角「＋ 盘一次」，填今天数到的数量。
+                  </td>
+                </tr>
+              )}
+              {data.counts.map((c) => {
+                const amt = countAmount(c, priceMap)
+                return (
+                  <tr key={c.id}>
+                    <td>{c.date}</td>
+                    <td className="pur-num">{c.lines.length}</td>
+                    <td className="pur-num">{money(amt.amount)}</td>
+                    <td className="iv-note">{c.note || '—'}</td>
+                    <td>
+                      <button
+                        className="btn btn-ghost btn-xs"
+                        onClick={() => void removeCount(c.id, c.date)}
+                      >
+                        删
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {open && (
+        <div className="ds-mask" onClick={() => !busy && setOpen(false)}>
+          <div className="ds-modal iv-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ds-modal-h">
+              <h3>盘一次</h3>
+              <button className="ds-x" onClick={() => !busy && setOpen(false)}>
+                ×
+              </button>
+            </div>
+
+            <div className="ds-modal-b">
+              <div className="ds-row">
+                <label className="ds-field">
+                  <span>盘点日</span>
+                  <input
+                    type="date"
+                    value={draftDate}
+                    onChange={(e) => setDraftDate(e.target.value)}
+                  />
+                </label>
+                <label className="ds-field ds-field-wide">
+                  <span>备注</span>
+                  <input
+                    value={draftNote}
+                    placeholder="月底整库盘 / 只盘了冻货"
+                    onChange={(e) => setDraftNote(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="ds-lines">
+                <div className="ds-lines-h">
+                  <span>数到的填数量</span>
+                  <span className="ds-lines-hint">没数的空着，不用管。只填今天真盘到的</span>
+                </div>
+
+                <input
+                  className="qt-search iv-pick-kw"
+                  placeholder="找品名…"
+                  value={pickKw}
+                  onChange={(e) => setPickKw(e.target.value)}
+                />
+
+                <div className="iv-pick-list">
+                  {pickList.length === 0 && (
+                    <p className="ds-warn">
+                      品档是空的。先去「食材报价表」记几条进价，这里才有东西可盘。
+                    </p>
+                  )}
+                  {pickList.map((it) => {
+                    const key = priceKey(it.product, it.unit)
+                    const raw = qtyMap[key] ?? ''
+                    const qty = Number(raw)
+                    const hit = priceMap.get(priceKey(it.product, it.unit))
+                    const amount = hit && Number.isFinite(qty) && qty > 0 ? hit.price * qty : 0
+                    return (
+                      <div className="iv-pick" key={key}>
+                        <span className="iv-pick-name">
+                          {it.product}
+                          <i>{it.unit || '—'}</i>
+                        </span>
+                        <span className="iv-pick-price">{hit ? money(hit.price) : '没报价'}</span>
+                        <input
+                          className="iv-pick-qty"
+                          type="number"
+                          min={0}
+                          step={0.1}
+                          placeholder="0"
+                          value={raw}
+                          onChange={(e) => setQtyMap({ ...qtyMap, [key]: e.target.value })}
+                        />
+                        <span className="iv-pick-amount">{amount > 0 ? money(amount) : ''}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="ds-preview">
+                <span>
+                  填了 <b>{draftLines.length}</b> 项
+                </span>
+                <span>
+                  折金额 <b>{money(draftTotal)}</b>
+                </span>
+                {draftLines.some((l) => l.price === null) && (
+                  <span className="ds-warn">有项没报价，不计金额</span>
+                )}
+              </div>
+
+              {error && <p className="qt-err">{error}</p>}
+            </div>
+
+            <div className="ds-modal-f">
+              <button className="btn" onClick={() => setOpen(false)} disabled={busy}>
+                取消
+              </button>
+              <button className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
+                {busy ? '保存中…' : '存这张盘点'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -22,6 +22,7 @@ import { registerUiPrefsIpc } from './services/ui-prefs.service'
 import { registerSalaryIpc } from './services/salary.service'
 import { registerQuoteIpc } from './services/quote.service'
 import { registerDishIpc } from './services/dish.service'
+import { registerStockIpc } from './services/stock.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 import {
   attachChildProcessLogging,
@@ -137,6 +138,7 @@ app.whenReady().then(() => {
   registerSalaryIpc()
   registerQuoteIpc()
   registerDishIpc()
+  registerStockIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()
   app.on('activate', () => {

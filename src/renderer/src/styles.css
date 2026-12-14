@@ -6038,3 +6038,275 @@ textarea::placeholder {
   padding: 0 5px;
   line-height: 18px;
 }
+
+/* ===== 库存报表（3.1-M9） ===== */
+.iv-stat-warn {
+  border-color: var(--warn) !important;
+  background: var(--warn-soft) !important;
+}
+
+/* 上期消耗那一条 */
+.iv-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.iv-usage-h {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.iv-usage-h span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.iv-usage-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.iv-usage-line i {
+  font-style: normal;
+  color: var(--text-faint);
+}
+
+.iv-usage-line b {
+  color: var(--text-strong);
+}
+
+.iv-usage-result b {
+  font-size: 18px;
+  color: var(--primary);
+}
+
+.iv-usage-note {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.iv-tip {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* 两张表分别限高，别把页面撑到视口外 */
+.iv-table-wrap {
+  max-height: 300px;
+  min-height: 180px;
+  /* 58 行一次性渲染，别让浏览器的滚动锚定把容器拽到底 */
+  overflow-anchor: none;
+}
+
+/* 库存表不吃 .ent-table 那条 1140px 的底线，8 列用不着；
+   列宽按内容分配，别让最后一列独吞剩下的空间 */
+.iv-table {
+  min-width: 0;
+}
+
+/* 盘点记录表列数少，按内容分配更自然 */
+.iv-table-plain {
+  min-width: 0;
+}
+
+/* 品名列不吃 .ent-table 那套 92px 死宽 */
+.iv-table thead tr:first-child th:first-child,
+.iv-table tbody td:first-child {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.iv-table thead tr:first-child th:first-child {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 4;
+}
+
+.iv-table tbody td:first-child {
+  position: static;
+}
+
+/* 低于安全线整行标红，压过斑马纹 */
+.iv-table tbody tr.iv-row-low td,
+.iv-table tbody tr.iv-row-low td:first-child {
+  background: var(--danger-soft);
+}
+
+/* 安全线那一格：平时看不见框，鼠标上去才显出来 */
+.iv-safety {
+  width: 62px;
+  margin: 0 auto;
+  display: block;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  padding: 3px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-strong);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.iv-safety:hover {
+  border-color: var(--border);
+  background: var(--bg-card);
+}
+
+.iv-safety:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg-card);
+}
+
+.iv-ago {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.iv-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.iv-tag-ok {
+  color: var(--success-deep);
+  background: var(--success-soft);
+  border-color: transparent;
+}
+
+.iv-tag-warn {
+  color: var(--warn-deep);
+  background: var(--warn-soft);
+  border-color: transparent;
+}
+
+.iv-tag-bad {
+  color: var(--danger-deep);
+  background: var(--danger-soft);
+  border-color: transparent;
+}
+
+.iv-note {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---- 盘点弹窗 ---- */
+.iv-modal {
+  width: 680px;
+}
+
+.iv-pick-kw {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.iv-pick-list {
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding-right: 4px;
+}
+
+.iv-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 2px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.iv-pick:last-child {
+  border-bottom: none;
+}
+
+.iv-pick-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.iv-pick-name i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-left: 6px;
+}
+
+.iv-pick-price {
+  width: 62px;
+  flex: 0 0 auto;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.iv-pick-qty {
+  width: 84px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  padding: 4px 8px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-strong);
+  text-align: right;
+}
+
+.iv-pick-qty:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.iv-pick-amount {
+  width: 64px;
+  flex: 0 0 auto;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.iv-wrap-auto {
+  max-height: none;
+  min-height: 0;
+}
