@@ -25,10 +25,16 @@ interface Row {
   opening: number
   monthAmount: number
   monthSettle: number
+  /** 本月新增未结 = 本月金额 − 本月已结 */
+  monthUnpaid: number
   totalAmount: number
   totalSettle: number
   payable: number
   count: number
+  /** 商品小类 → 出现笔数，用来挑「主要经营小类」 */
+  subKinds: Record<string, number>
+  /** 出现最多的那个小类 */
+  subKindTop: string
 }
 
 interface Props {
@@ -73,10 +79,13 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
         opening: 0,
         monthAmount: 0,
         monthSettle: 0,
+        monthUnpaid: 0,
         totalAmount: 0,
         totalSettle: 0,
         payable: 0,
-        count: 0
+        count: 0,
+        subKinds: {},
+        subKindTop: ''
       }
       map.set(name, row)
       return row
@@ -89,9 +98,11 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
       row.totalAmount += p.amount
       row.totalSettle += p.settle
       row.count += 1
+      if (p.subKind) row.subKinds[p.subKind] = (row.subKinds[p.subKind] ?? 0) + 1
       if (p.date.startsWith(month)) {
         row.monthAmount += p.amount
         row.monthSettle += p.settle
+        row.monthUnpaid += p.amount - p.settle
       }
     }
 
@@ -103,6 +114,8 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
 
     for (const row of map.values()) {
       row.payable = row.opening + row.totalAmount - row.totalSettle
+      const top = Object.entries(row.subKinds).sort((a, b) => b[1] - a[1])[0]
+      row.subKindTop = top ? top[0] : ''
     }
 
     return Array.from(map.values()).sort((a, b) => b.payable - a.payable || b.monthAmount - a.monthAmount)
@@ -119,11 +132,20 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
         opening: acc.opening + r.opening,
         monthAmount: acc.monthAmount + r.monthAmount,
         monthSettle: acc.monthSettle + r.monthSettle,
+        monthUnpaid: acc.monthUnpaid + r.monthUnpaid,
         totalAmount: acc.totalAmount + r.totalAmount,
         totalSettle: acc.totalSettle + r.totalSettle,
         payable: acc.payable + r.payable
       }),
-      { opening: 0, monthAmount: 0, monthSettle: 0, totalAmount: 0, totalSettle: 0, payable: 0 }
+      {
+        opening: 0,
+        monthAmount: 0,
+        monthSettle: 0,
+        monthUnpaid: 0,
+        totalAmount: 0,
+        totalSettle: 0,
+        payable: 0
+      }
     )
   }, [shown])
 
@@ -149,8 +171,8 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
       <div className="kb-stats">
         <div className="pur-stat">
           <span>本月金额</span>
-          <strong>{money(totals.monthAmount)}</strong>
-          <em>{rows.length} 个对象</em>
+          <strong>{money(totals.monthUnpaid)}</strong>
+          <em>本月进货 − 本月已结</em>
         </div>
         <div className="pur-stat">
           <span>本月已结</span>
@@ -179,10 +201,11 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
       </div>
 
       <div className="ent-table-wrap">
-        <table className="ent-table pur-table">
+        <table className="ent-table pur-table kb-table">
           <thead>
             <tr>
               <th>名称</th>
+              <th>所属品类</th>
               {owe && <th>上月余欠</th>}
               <th>本月金额</th>
               <th>本月已结</th>
@@ -190,12 +213,13 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
               <th>累计已结</th>
               {owe && <th>应付未付</th>}
               <th>笔数</th>
+              <th>主要经营小类</th>
             </tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
               <tr>
-                <td colSpan={owe ? 8 : 6} className="pur-empty">
+                <td colSpan={owe ? 10 : 8} className="pur-empty">
                   这里还没有数据。
                 </td>
               </tr>
@@ -203,8 +227,9 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
             {shown.map((r) => (
               <tr key={r.name}>
                 <td className="pur-name">{r.name}</td>
+                <td className="pur-kind">{r.kinds || '—'}</td>
                 {owe && <td className="pur-num">{r.opening ? money(r.opening) : '—'}</td>}
-                <td className="pur-num">{r.monthAmount ? money(r.monthAmount) : '—'}</td>
+                <td className="pur-num">{r.monthUnpaid ? money(r.monthUnpaid) : '—'}</td>
                 <td className="pur-num">{r.monthSettle ? money(r.monthSettle) : '—'}</td>
                 <td className="pur-num">{r.totalAmount ? money(r.totalAmount) : '—'}</td>
                 <td className="pur-num">{r.totalSettle ? money(r.totalSettle) : '—'}</td>
@@ -214,6 +239,7 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
                   </td>
                 )}
                 <td className="pur-num">{r.count}</td>
+                <td className="pur-kind">{r.subKindTop || '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -221,13 +247,15 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
             <tfoot>
               <tr>
                 <td className="pur-foot-label">合计（{shown.length} 个）</td>
+                <td />
                 {owe && <td className="pur-num">{money(totals.opening)}</td>}
-                <td className="pur-num">{money(totals.monthAmount)}</td>
+                <td className="pur-num">{money(totals.monthUnpaid)}</td>
                 <td className="pur-num">{money(totals.monthSettle)}</td>
                 <td className="pur-num">{money(totals.totalAmount)}</td>
                 <td className="pur-num">{money(totals.totalSettle)}</td>
                 {owe && <td className="pur-num pur-owe">{money(totals.payable)}</td>}
                 <td className="pur-num">{shown.reduce((s, r) => s + r.count, 0)}</td>
+                <td />
               </tr>
             </tfoot>
           )}
@@ -236,7 +264,7 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
 
       <div className="book-note">
         {owe
-          ? '应付未付 = 上月余欠 + 累计金额 − 累计已结。这是对账口径，和成本口径分开看。'
+          ? '本月金额 = 本月进货 − 本月已结，也就是本月新增未结。应付未付 = 上月余欠 + 累计金额 − 累计已结，这是对账口径，和成本口径分开看。'
           : '只统计本页对应口径的流水，进货走「供货商」页。'}
       </div>
     </div>

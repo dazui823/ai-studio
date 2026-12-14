@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { PurchaseItem } from '../../main/services/ledger.service'
+import type { PurchaseItem, QuoteItem } from '../../main/services/ledger.service'
 import { cellNum } from '../src/utils/calc'
 import { parsePurchaseText } from '../src/utils/purchase-parse'
 
@@ -36,6 +36,10 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
   const [amount, setAmount] = useState('')
   const [settle, setSettle] = useState('')
   const [note, setNote] = useState('')
+  const [product, setProduct] = useState('')
+  const [subKind, setSubKind] = useState('')
+  const [matchNote, setMatchNote] = useState('')
+  const [quotes, setQuotes] = useState<QuoteItem[]>([])
   const [suppliers, setSuppliers] = useState<string[]>([])
   const [quick, setQuick] = useState('')
   const [quickMsg, setQuickMsg] = useState('')
@@ -58,6 +62,9 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
       setAmount(initial.amount ? String(initial.amount) : '')
       setSettle(initial.settle ? String(initial.settle) : '')
       setNote(initial.note ?? '')
+      setProduct(initial.product ?? '')
+      setSubKind(initial.subKind ?? '')
+      setMatchNote('')
     } else {
       setDate(todayStr())
       setSupplier('')
@@ -65,9 +72,67 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
       setAmount('')
       setSettle('')
       setNote('')
+      setProduct('')
+      setSubKind('')
+      setMatchNote('')
     }
     void window.ledgerApi.suppliers().then(setSuppliers)
+    void window.ledgerApi.get().then((d) => setQuotes(d.quotes))
   }, [open, initial])
+
+  /** 报价表里的商品名 → 品类，用来录单时自动认小类 */
+  const quoteMap = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const q of quotes) {
+      const name = (q.product ?? '').trim()
+      const cat = (q.category ?? '').trim()
+      if (!name || !cat || m.has(name)) continue
+      m.set(name, cat)
+    }
+    return m
+  }, [quotes])
+
+  const productNames = useMemo(() => Array.from(quoteMap.keys()), [quoteMap])
+
+  /** 小类候选：报价表里出现过的品类。「散户」是报价表里的脏数据，不是品类，剔掉 */
+  const subKindOptions = useMemo(() => {
+    const set = new Set<string>()
+    quoteMap.forEach((cat) => {
+      if (cat && cat !== '散户') set.add(cat)
+    })
+    return Array.from(set)
+  }, [quoteMap])
+
+  /**
+   * 商品名 → 品类。精确优先；认不出再模糊（互相包含），字数太少不模糊免得乱配。
+   * 我们只要品类，所以候选商品的品类全一样时，不用纠结具体是哪一个。
+   */
+  const resolveProduct = (text: string): { cat: string; note: string } => {
+    const t = text.trim()
+    if (!t) return { cat: '', note: '' }
+
+    const exact = quoteMap.get(t)
+    if (exact) return { cat: exact, note: `归类：${exact}` }
+
+    if (t.length < 2) return { cat: '', note: '再多打一个字才能认' }
+
+    const cands: { name: string; cat: string }[] = []
+    quoteMap.forEach((cat, name) => {
+      // 商品名包含输入（「冻」→「冻虾仁」）；或者输入包含商品名（「大白菜」→「白菜」），
+      // 后者要求商品名至少两个字，免得单字商品把什么词都吞了
+      if (name.includes(t)) cands.push({ name, cat })
+      else if (name.length >= 2 && t.includes(name)) cands.push({ name, cat })
+    })
+    if (cands.length === 0) return { cat: '', note: '报价表里没这个商品，点输入框从下拉里选一个' }
+
+    const rank = (n: string) => (n.endsWith(t) ? 0 : n.startsWith(t) ? 1 : 2)
+    cands.sort((a, b) => rank(a.name) - rank(b.name) || a.name.length - b.name.length)
+
+    const top = cands[0]
+    const cats = new Set(cands.map((c) => c.cat))
+    const tail = cats.size > 1 ? `（另有 ${cats.size - 1} 个别的类）` : ''
+    return { cat: top.cat, note: `归类：${top.cat} · 对应「${top.name}」${tail}` }
+  }
 
   const amountNum = useMemo(() => cellNum(amount), [amount])
   const settleNum = useMemo(() => cellNum(settle), [settle])
@@ -98,7 +163,9 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
         supplier: supplier.trim(),
         amount: amountNum ?? 0,
         settle: settleNum ?? 0,
-        note: note.trim() || undefined
+        note: note.trim() || undefined,
+        product: product.trim(),
+        subKind
       })
       setDone(`${saved.date} · ${saved.supplier} 已记：进货 ${money(saved.amount)}、结算 ${money(saved.settle)}`)
       onSaved(`${saved.date} ${saved.supplier} 已记入供货商账`)
@@ -226,6 +293,51 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
                   <option key={s} value={s} />
                 ))}
               </datalist>
+            </label>
+            <label className="sd-f sd-span2">
+              <span>商品</span>
+              <input
+                list="pur-dlg-products"
+                placeholder="打商品名，自动认品类（可不填）"
+                value={product}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setProduct(v)
+                  const r = resolveProduct(v)
+                  setSubKind(r.cat)
+                  setMatchNote(r.note)
+                }}
+              />
+              <datalist id="pur-dlg-products">
+                {productNames.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+              {(product.trim() !== '' || subKind !== '') && (
+                <div className="sd-subkind-row">
+                  <em className="sd-hint">
+                    {product.trim()
+                      ? matchNote || (subKind ? `归类：${subKind}` : '报价表里没这个商品，从右边选一个')
+                      : ''}
+                  </em>
+                  <select
+                    value={subKind}
+                    title="自动认错了就手动改"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setSubKind(v)
+                      setMatchNote(v ? `手动指定：${v}` : '')
+                    }}
+                  >
+                    <option value="">不归类</option>
+                    {subKindOptions.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </label>
             <label className="sd-f">
               <span>进货金额</span>

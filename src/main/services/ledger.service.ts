@@ -57,6 +57,10 @@ export interface PurchaseItem {
   /** 当日结算付款（应付口径） */
   settle: number
   note?: string
+  /** 商品名，录单时填，用来认小类 */
+  product?: string
+  /** 商品小类，按商品从报价表自动带出（蔬菜 / 冻品水产 …） */
+  subKind?: string
   source: '手输' | '导入'
   updatedAt: number
 }
@@ -421,6 +425,10 @@ export interface PurchaseInput {
   /** 当日结算（应付口径） */
   settle?: number
   note?: string
+  /** 商品名，不传沿用原值；传空串就是清掉 */
+  product?: string
+  /** 商品小类，跟着商品走；不传沿用原值 */
+  subKind?: string
   /** 不传就沿用原来源；新增时默认「手输」。改备注时传原值，免得把导入记录标成手输 */
   source?: '手输' | '导入'
 }
@@ -461,6 +469,8 @@ export async function upsertPurchaseBatch(inputs: PurchaseInput[]): Promise<Purc
       amount: pick(input.amount),
       settle: pick(input.settle),
       note: input.note ?? base.note,
+      product: input.product !== undefined ? input.product.trim() || undefined : base.product,
+      subKind: input.subKind !== undefined ? input.subKind.trim() || undefined : base.subKind,
       source: input.source ?? (idx >= 0 ? base.source : '手输'),
       updatedAt: Date.now()
     }
