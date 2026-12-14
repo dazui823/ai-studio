@@ -41,6 +41,7 @@ import type { SalaryParams } from '../main/services/salary.calc'
 import type { QuoteData, QuoteInput } from '../main/services/quote.service'
 import type { DishData, DishInput } from '../main/services/dish.service'
 import type { StockViewPayload, StockCountInput } from '../main/services/stock.service'
+import type { SalesView } from '../main/services/sales.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -270,5 +271,11 @@ contextBridge.exposeInMainWorld('stockApi', {
   safety: (product: string, unit: string, qty: number) =>
     ipcRenderer.invoke('stock:safety', product, unit, qty) as Promise<StockViewPayload>,
   reset: () => ipcRenderer.invoke('stock:reset') as Promise<StockViewPayload>
+})
+
+contextBridge.exposeInMainWorld('salesApi', {
+  view: () => ipcRenderer.invoke('sales:view') as Promise<SalesView>,
+  import: () => ipcRenderer.invoke('sales:import') as Promise<SalesView | null>,
+  remove: (date: string) => ipcRenderer.invoke('sales:delete', date) as Promise<SalesView>
 })
 

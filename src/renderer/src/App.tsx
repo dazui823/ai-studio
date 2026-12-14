@@ -17,6 +17,7 @@ import LoanPanel from '../components/LoanPanel'
 import QuotePanel from '../components/QuotePanel'
 import RecipeBook from '../components/RecipeBook'
 import StockPanel from '../components/StockPanel'
+import SalesPanel from '../components/SalesPanel'
 import FloatAssistant from '../components/FloatAssistant'
 import ModuleChat from '../components/ModuleChat'
 import ThemeSwitcher from '../components/ThemeSwitcher'
@@ -134,6 +135,8 @@ export default function App() {
             <QuotePanel />
           ) : view === '库存报表' ? (
             <StockPanel />
+          ) : view === '销售看板' ? (
+            <SalesPanel />
           ) : view === '导入' ? (
             <LedgerPanel />
           ) : view === '项目' ? (
