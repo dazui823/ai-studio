@@ -38,6 +38,7 @@ import type {
 } from '../main/services/ledger-writeback.service'
 import type { EmployeeInput, SalaryData } from '../main/services/salary.service'
 import type { SalaryParams } from '../main/services/salary.calc'
+import type { QuoteData, QuoteInput } from '../main/services/quote.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -244,5 +245,12 @@ contextBridge.exposeInMainWorld('salaryApi', {
   saveParams: (patch: Partial<SalaryParams>) =>
     ipcRenderer.invoke('salary:saveParams', patch) as Promise<SalaryData>,
   reset: () => ipcRenderer.invoke('salary:reset') as Promise<SalaryData>
+})
+
+contextBridge.exposeInMainWorld('quoteApi', {
+  get: () => ipcRenderer.invoke('quote:get') as Promise<QuoteData>,
+  save: (input: QuoteInput) => ipcRenderer.invoke('quote:save', input) as Promise<QuoteData>,
+  remove: (id: string) => ipcRenderer.invoke('quote:delete', id) as Promise<QuoteData>,
+  reset: () => ipcRenderer.invoke('quote:reset') as Promise<QuoteData>
 })
 

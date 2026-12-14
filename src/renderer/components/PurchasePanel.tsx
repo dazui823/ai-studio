@@ -110,6 +110,20 @@ export default function PurchasePanel({
     return { amount, settle, unpaid: amount - settle, count: monthItems.length }
   }, [monthItems])
 
+  /** 今天这一天的发生额和已结额。只有正在看当前月份时才有意义 */
+  const todaySums = useMemo(() => {
+    const t = todayStr()
+    const list = scoped.filter((i) => i.date === t)
+    return {
+      amount: list.reduce((s, i) => s + i.amount, 0),
+      settle: list.reduce((s, i) => s + i.settle, 0),
+      count: list.length
+    }
+  }, [scoped])
+
+  /** 看的是不是当前月份。翻到历史月份时不显示「今天」，免得跟当月合计打架 */
+  const isCurMonth = month === todayStr().slice(0, 7)
+
   /** 全部月份累计：账上到底还欠多少、一共付了多少 */
   const totals = useMemo(() => {
     const amount = scoped.reduce((s, i) => s + i.amount, 0)
@@ -255,6 +269,15 @@ export default function PurchasePanel({
       )}
 
       <div className="pur-stats">
+        {isCurMonth && (
+          <div className="pur-stat pur-stat-today">
+            <span>今日{word}</span>
+            <strong>{money(todaySums.amount)}</strong>
+            <em>
+              已结 {money(todaySums.settle)} · {todaySums.count} 笔
+            </em>
+          </div>
+        )}
         <div className="pur-stat">
           <span>本月{word}</span>
           <strong>{money(sums.amount)}</strong>
@@ -273,7 +296,7 @@ export default function PurchasePanel({
         <div className="pur-stat">
           <span>累计已付</span>
           <strong>{money(totals.settle)}</strong>
-          <em>全部月份</em>
+          <em>发生 {money(totals.amount)}</em>
         </div>
         <div className="pur-stat">
           <span>累计未结</span>

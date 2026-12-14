@@ -37,6 +37,7 @@ import type {
   ExpensePreview
 } from '../../main/services/expense-writeback.service'
 import type { EmployeeInput, SalaryData } from '../../main/services/salary.service'
+import type { QuoteData, QuoteInput } from '../../main/services/quote.service'
 import type { SalaryParams } from '../../main/services/salary.calc'
 
 declare global {
@@ -174,6 +175,12 @@ declare global {
       setDuty: (id: string, monthIndex: number, duty: number | null) => Promise<SalaryData>
       saveParams: (patch: Partial<SalaryParams>) => Promise<SalaryData>
       reset: () => Promise<SalaryData>
+    }
+    quoteApi: {
+      get: () => Promise<QuoteData>
+      save: (input: QuoteInput) => Promise<QuoteData>
+      remove: (id: string) => Promise<QuoteData>
+      reset: () => Promise<QuoteData>
     }
   }
 }

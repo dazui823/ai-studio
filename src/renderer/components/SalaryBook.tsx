@@ -99,12 +99,10 @@ export default function SalaryBook() {
 
   const stats = useMemo(() => {
     const active = employees.filter((e) => e.status === '在职').length
-    let cells = 0
-    for (const e of employees) for (let i = 0; i < 12; i += 1) if (e.months[i] !== null) cells += 1
+    const monthFilled = employees.filter((e) => e.months[monthIndex] !== null).length
     return {
       active,
-      left: employees.length - active,
-      cells,
+      monthFilled,
       monthNow: monthTotal(employees, monthIndex, params),
       year: yearTotal(employees, params)
     }
@@ -121,6 +119,23 @@ export default function SalaryBook() {
   )
 
   const paidTotal = useMemo(() => pays.reduce((s, p) => s + paidOf(p), 0), [pays])
+
+  /** 本月发出去的、今天发出去的，各多少 */
+  const paidStat = useMemo(() => {
+    const today = todayStr()
+    const mk = today.slice(0, 7)
+    let mo = 0
+    let td = 0
+    let n = 0
+    for (const p of pays) {
+      if (!p.date.startsWith(mk)) continue
+      const v = paidOf(p)
+      mo += v
+      n += 1
+      if (p.date === today) td += v
+    }
+    return { mo, td, n }
+  }, [pays])
 
   /** 还欠多少：应发减已发。全年应发空着（一个人都没登记）时为 null，不硬凑成负数 */
   const owed = stats.year === null ? null : stats.year - paidTotal
@@ -379,25 +394,29 @@ export default function SalaryBook() {
         <div className="pur-stat">
           <span>{nowMonth.slice(5)} 月应发</span>
           <strong className={stats.monthNow === null ? 'sl-dim' : ''}>{money(stats.monthNow)}</strong>
-          <em>{stats.monthNow === null ? '这个月还没登记' : `${nowMonth} 在册合计`}</em>
+          <em>
+            已登记 {stats.monthFilled} / {employees.length} 人
+          </em>
+        </div>
+        <div className="pur-stat">
+          <span>{nowMonth.slice(5)} 月已发</span>
+          <strong>{money(paidStat.mo)}</strong>
+          <em>
+            {paidStat.td > 0 ? `今天 ${money(paidStat.td)} · ` : ''}
+            {paidStat.n} 笔
+          </em>
         </div>
         <div className="pur-stat">
           <span>今年累计应发</span>
           <strong>{money(stats.year)}</strong>
-          <em>1–12 月累加</em>
+          <em>
+            1–12 月累加 · 在册 {stats.active} 人
+          </em>
         </div>
         <div className="pur-stat">
-          <span>在册人数</span>
-          <strong>{stats.active}</strong>
-          <em>{stats.left > 0 ? `另有 ${stats.left} 人已离职` : '全部在职'}</em>
-        </div>
-        <div className="pur-stat">
-          <span>已登记格子</span>
-          <strong>
-            {stats.cells}
-            <span className="sl-dim"> / {employees.length * 12}</span>
-          </strong>
-          <em>空白＝那月没数据</em>
+          <span>今年累计已发</span>
+          <strong>{money(paidTotal)}</strong>
+          <em>还欠 {money(owed)}</em>
         </div>
       </div>
 

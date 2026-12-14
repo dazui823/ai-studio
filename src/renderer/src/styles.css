@@ -2514,7 +2514,7 @@ textarea::placeholder {
 
 .pur-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 1.4fr;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
   gap: 10px;
 }
 
@@ -2547,6 +2547,12 @@ textarea::placeholder {
   font-style: normal;
   font-size: 12px;
   color: var(--text-faint);
+}
+
+/* 「今天」这张卡：整张卡上主题色，扫一眼就知道哪个是当天的 */
+.pur-stat-today {
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .pur-stat-kinds {
@@ -2821,11 +2827,6 @@ textarea::placeholder {
   background: var(--success-soft);
   border-radius: 6px;
   padding: 6px 9px;
-}
-
-/* 统计卡改成 6 栏 */
-.pur-stats {
-  grid-template-columns: repeat(5, minmax(0, 1fr)) 1.3fr;
 }
 
 /* 改删改成方块按钮，好点 */
@@ -3658,6 +3659,152 @@ textarea::placeholder {
 
 .qt-na {
   color: var(--text-muted);
+}
+
+/* 报价页：表格全部展开，滚动交给整页；表头浮在内容区顶部跟着走 */
+/* main-body 的 padding 会给 sticky 留一道缝，报价页改成自己带 padding，表头才能真贴顶 */
+.main-body:has(.qt-page) {
+  padding: 0;
+}
+
+.qt-page {
+  height: auto;
+  padding: 24px;
+}
+
+.qt-page > .sl-sec {
+  flex: 0 0 auto;
+}
+
+/* 关键：这里不能有 overflow，否则 sticky 会认这个框当滚动参考，页面滚时表头就跑了 */
+.qt-page .sl-sec > .qt-wrap {
+  flex: 0 0 auto;
+  overflow: visible;
+  max-height: none;
+}
+
+/* sticky 必须挂在 thead 上。挂在 th 上虽然位置对，但会被 tbody 的单元格按表格绘制顺序盖住，
+   看着就像“表头没挡住、数据从上头穿过去”。 */
+.qt-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.qt-table thead th {
+  position: static;
+  background: var(--bg-subtle);
+  /* collapse 模式下 sticky 的边框会掉，用内阴影顶上 */
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.qt-table thead th:first-child {
+  position: static;
+  background: var(--bg-subtle);
+}
+
+/* 全局 ent-table 有 min-width:1140px，报价表用不着那么宽，跟着容器走就行，免得横条常驻把操作列挤跑 */
+.qt-table {
+  min-width: 100%;
+}
+
+/* 比价：一家一个标签，最低价描绿边 */
+.qt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qt-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-card);
+  font-size: 12px;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.qt-tag-low {
+  border-color: var(--success);
+  color: var(--success-deep);
+}
+
+.qt-tag b {
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.qt-up {
+  color: var(--danger-deep);
+}
+
+.qt-down {
+  color: var(--success-deep);
+}
+
+/* 记一笔报价的表单 */
+.qt-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-bottom: 4px;
+}
+
+.qt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.qt-field input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-card);
+  padding: 7px 9px;
+  font-size: 13px;
+  color: var(--text-strong);
+  font-family: inherit;
+}
+
+.qt-field input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.qt-field-wide {
+  grid-column: 1 / -1;
+}
+
+.qt-field-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding-top: 16px;
+}
+
+.qt-field-check input {
+  width: auto;
+}
+
+.qt-err {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--danger-deep);
+}
+
+.qt-card-ops {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .empty-card {
