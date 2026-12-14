@@ -281,12 +281,14 @@ export function saveStockCount(input: StockCountInput): Promise<StockViewPayload
       const product = (l.product || '').trim()
       const qty = num(l.qty)
       if (!product) continue
-      if (qty <= 0) continue
+      if (qty < 0) continue
       lines.push({ product, unit: (l.unit || '').trim(), qty })
     }
     if (lines.length === 0) throw new Error('盘点数量全是 0，这条盘点没内容')
 
-    const counts = data.counts.slice()
+    // 一天只留一张：同一天再盘，覆盖上一张。
+    // 留着两张同日的会让倒挤算不出消耗（期初和期末成了同一天），页面上的「上期消耗」会直接消失。
+    const counts = data.counts.filter((c) => c.date !== date)
     counts.push({
       id: `count-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       date,

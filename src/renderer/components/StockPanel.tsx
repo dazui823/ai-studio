@@ -71,6 +71,8 @@ export default function StockPanel() {
   const [draftNote, setDraftNote] = useState('')
   const [qtyMap, setQtyMap] = useState<Record<string, string>>({})
   const [pickKw, setPickKw] = useState('')
+  /** 只列还没填数量的品项，盘完一屏后扫一眼有没有漏 */
+  const [onlyEmpty, setOnlyEmpty] = useState(false)
 
   useEffect(() => {
     void window.stockApi.view().then((d) => {
@@ -99,8 +101,10 @@ export default function StockPanel() {
   const draftLines = useMemo(() => {
     const out: Array<{ product: string; unit: string; qty: number; price: number | null; amount: number }> = []
     for (const [key, raw] of Object.entries(qtyMap)) {
+      // 空着 = 没盘；填 0 = 盘过了、一点不剩。两者意思不同，0 得留下来
+      if (!String(raw).trim()) continue
       const qty = Number(raw)
-      if (!Number.isFinite(qty) || qty <= 0) continue
+      if (!Number.isFinite(qty) || qty < 0) continue
       const [product, unit] = key.split('|')
       const hit = priceMap.get(priceKey(product, unit))
       out.push({
@@ -120,10 +124,16 @@ export default function StockPanel() {
   )
 
   const pickList = useMemo(() => {
-    const items = data?.items ?? []
+    const items = (data?.items ?? []).filter((it) => it.product)
     const k = pickKw.trim()
-    return k ? items.filter((it) => it.product.includes(k)) : items
-  }, [data, pickKw])
+    const base = k ? items.filter((it) => it.product.includes(k)) : items
+    if (!onlyEmpty) return base
+    return base.filter((it) => !String(qtyMap[priceKey(it.product, it.unit)] ?? '').trim())
+  }, [data, pickKw, onlyEmpty, qtyMap])
+
+  // 盘点弹窗里「填了几样 / 一共几样」——58 个框滚到底，空着的根本看不出来
+  const itemTotal = useMemo(() => (data?.items ?? []).filter((it) => it.product).length, [data])
+  const emptyCount = Math.max(0, itemTotal - draftLines.length)
 
   const saveSafety = async (product: string, unit: string, qty: number): Promise<void> => {
     const next = await window.stockApi.safety(product, unit, qty)
@@ -144,6 +154,14 @@ export default function StockPanel() {
     if (lines.length === 0) {
       setError('一样都没填数量，这条盘点没内容')
       return
+    }
+    // 一天只留一张，再存就是顶掉旧的——顶掉之前必须说一声，不然上午盘的十样会被下午的两样悄悄冲掉
+    const exist = (data?.counts ?? []).find((c) => c.date === draftDate)
+    if (exist) {
+      const ok = window.confirm(
+        `${draftDate} 已经盘过一次了（${exist.lines.length} 样）。\n再存会把它顶掉，换成这次填的 ${lines.length} 样。确定？`
+      )
+      if (!ok) return
     }
     setBusy(true)
     try {
@@ -429,7 +447,9 @@ export default function StockPanel() {
               <div className="ds-lines">
                 <div className="ds-lines-h">
                   <span>数到的填数量</span>
-                  <span className="ds-lines-hint">没数的空着，不用管。只填今天真盘到的</span>
+                  <span className="ds-lines-hint">
+                    数多少填多少，一点不剩就填 0；压根不进的空着
+                  </span>
                 </div>
 
                 <input
@@ -442,7 +462,9 @@ export default function StockPanel() {
                 <div className="iv-pick-list">
                   {pickList.length === 0 && (
                     <p className="ds-warn">
-                      品档是空的。先去「食材报价表」记几条进价，这里才有东西可盘。
+                      {onlyEmpty && itemTotal > 0
+                        ? '全填完了，可以点保存。'
+                        : '品档是空的。先去「食材报价表」记几条进价，这里才有东西可盘。'}
                     </p>
                   )}
                   {pickList.map((it) => {
@@ -463,7 +485,7 @@ export default function StockPanel() {
                           type="number"
                           min={0}
                           step={0.1}
-                          placeholder="0"
+                          placeholder="—"
                           value={raw}
                           onChange={(e) => setQtyMap({ ...qtyMap, [key]: e.target.value })}
                         />
@@ -476,11 +498,20 @@ export default function StockPanel() {
 
               <div className="ds-preview">
                 <span>
-                  填了 <b>{draftLines.length}</b> 项
+                  填了 <b>{draftLines.length}</b> / {itemTotal} 样
                 </span>
                 <span>
                   折金额 <b>{money(draftTotal)}</b>
                 </span>
+                {emptyCount > 0 && (
+                  <button
+                    type="button"
+                    className="iv-fill-toggle"
+                    onClick={() => setOnlyEmpty((v) => !v)}
+                  >
+                    {onlyEmpty ? `看全部 ${itemTotal} 样` : `${emptyCount} 样空着，只看没填的`}
+                  </button>
+                )}
                 {draftLines.some((l) => l.price === null) && (
                   <span className="ds-warn">有项没报价，不计金额</span>
                 )}
