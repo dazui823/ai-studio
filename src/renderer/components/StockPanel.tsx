@@ -244,6 +244,16 @@ export default function StockPanel() {
             期初期末都按当前进价折算，这期间进价涨了或者降了，这个数会跟着偏一点。
             {u.missingCount > 0 && ` 有 ${u.missingCount} 行没报价，没算进金额。`}
           </p>
+          {u.bothCount < u.itemTotal ? (
+            <p className="iv-usage-warn">
+              <b>这个数是上限，真实消耗比 {money(u.usage)} 低。</b>
+              两张盘点单都盘到的只有 {u.bothCount} 样，店里一共 {u.itemTotal} 个品项，
+              剩下 {u.itemTotal - u.bothCount} 样没盘，它们的进货全按「已经吃光了」算。
+              想算准就盘全：每样都填真实剩余量，确实一点不剩的才填 0。
+            </p>
+          ) : (
+            <p className="iv-usage-ok">两张盘点单都盘全了，这个消耗就是准的。</p>
+          )}
         </div>
       ) : (
         <div className="iv-tip">

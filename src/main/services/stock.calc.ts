@@ -77,6 +77,10 @@ export interface UsageView {
   missingCount: number
   /** 期间几天 */
   days: number
+  /** 两张盘点单都盘到的品项数——只有这些是真倒挤 */
+  bothCount: number
+  /** 品档总数，用来算覆盖率 */
+  itemTotal: number
 }
 
 function round2(n: number): number {
@@ -192,7 +196,8 @@ export function buildStockView(
 export function buildUsage(
   counts: CountLike[],
   purchases: Array<{ date: string; kind: string; amount: number }>,
-  priceMap: Map<string, QuoteLite>
+  priceMap: Map<string, QuoteLite>,
+  itemTotal: number
 ): UsageView | null {
   const sorted = counts.slice().sort((a, b) => a.date.localeCompare(b.date))
   if (sorted.length < 2) return null
@@ -213,6 +218,14 @@ export function buildUsage(
   }
   purchaseAmount = round2(purchaseAmount)
 
+  // 只有两张盘点单都盘到的品项，期初期末才都有数、才谈得上真倒挤。
+  // 其余品项的进货分不到具体食材（采购单只有金额没有商品名），只能按「全吃掉了」算，
+  // 所以倒挤出来的消耗是上限，不是准数——上面那个 bothCount 就是给界面说实话用的。
+  const keyOf = (l: StockLineLike): string => priceKey(l.product, l.unit || '')
+  const firstKeys = new Set((first.lines || []).map(keyOf).filter((k) => k && k !== '|'))
+  const lastKeys = new Set((last.lines || []).map(keyOf).filter((k) => k && k !== '|'))
+  const bothCount = [...firstKeys].filter((k) => lastKeys.has(k)).length
+
   return {
     fromDate: first.date,
     toDate: last.date,
@@ -221,6 +234,8 @@ export function buildUsage(
     closingAmount: closing.amount,
     usage: round2(opening.amount + purchaseAmount - closing.amount),
     missingCount: opening.missing + closing.missing,
-    days: daysBetween(first.date, last.date)
+    days: daysBetween(first.date, last.date),
+    bothCount,
+    itemTotal
   }
 }

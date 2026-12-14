@@ -257,7 +257,12 @@ export async function getStockView(): Promise<StockViewPayload> {
   const todayStr = today()
   return {
     view: buildStockView(data.items, data.counts, priceMap, todayStr),
-    usage: buildUsage(data.counts, ledger.purchases, priceMap),
+    usage: buildUsage(
+      data.counts,
+      ledger.purchases,
+      priceMap,
+      data.items.filter((it) => it.product).length
+    ),
     counts: data.counts.slice().sort((a, b) => b.date.localeCompare(a.date)),
     items: data.items,
     today: todayStr,
