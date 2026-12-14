@@ -36,6 +36,8 @@ import type {
   ExpenseDecision,
   ExpensePreview
 } from '../../main/services/expense-writeback.service'
+import type { EmployeeInput, SalaryData } from '../../main/services/salary.service'
+import type { SalaryParams } from '../../main/services/salary.calc'
 
 declare global {
   interface Window {
@@ -164,6 +166,14 @@ declare global {
     uiApi: {
       getPrefs: () => Promise<{ theme: string }>
       setTheme: (theme: string) => Promise<{ theme: string }>
+    }
+    salaryApi: {
+      get: () => Promise<SalaryData>
+      saveEmployee: (input: EmployeeInput) => Promise<SalaryData>
+      deleteEmployee: (id: string) => Promise<SalaryData>
+      setDuty: (id: string, monthIndex: number, duty: number | null) => Promise<SalaryData>
+      saveParams: (patch: Partial<SalaryParams>) => Promise<SalaryData>
+      reset: () => Promise<SalaryData>
     }
   }
 }

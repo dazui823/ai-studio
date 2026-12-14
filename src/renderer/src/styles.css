@@ -1990,7 +1990,9 @@ textarea::placeholder {
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: auto;
-  max-height: 520px;
+  /* 跟着窗口高度走，别用固定值——固定值会把横向滚动条顶到视口外面去 */
+  max-height: calc(100vh - 300px);
+  min-height: 260px;
 }
 
 .ent-table {
@@ -2448,6 +2450,15 @@ textarea::placeholder {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  /* 撑满视口：上方统计卡和双榜高度不固定，只能用剩余空间给表格，横向滚动条才不会掉到屏幕外 */
+  height: calc(100vh - 100px);
+  min-height: 0;
+}
+
+.pur-page > .ent-table-wrap {
+  flex: 1;
+  min-height: 180px;
+  max-height: none;
 }
 
 .pur-form {
@@ -3205,6 +3216,51 @@ textarea::placeholder {
   background: var(--row-bad);
 }
 
+/* 名字跨页冲突：吸在弹窗内容顶部，滚到哪都看得见 */
+.pur-conflict {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--warn-soft);
+}
+
+.pur-conflict b {
+  font-size: 13px;
+  color: var(--warn-deep);
+}
+
+.pur-conflict ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-body);
+}
+
+.pur-conflict em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--warn-deep);
+}
+
+.pur-conflict-acts {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* 名字、商品、备注这类文字框左对齐；金额框保持右对齐好对位 */
+.sd-f input.sd-text {
+  text-align: left;
+}
+
 .sd-flow-head,
 .sd-flow-row {
   display: grid;
@@ -3284,10 +3340,32 @@ textarea::placeholder {
 /* ---------- 3.1 录入工作区 ---------- */
 
 .ew-page {
-  max-width: 780px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 780px) minmax(300px, 1fr);
+  align-content: start;
+  gap: 14px 18px;
+  max-width: 1180px;
+}
+
+.ew-page > .ew-head {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.ew-page > .ew-body {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.ew-page > .ew-acts {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.ew-page > .ew-side {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: start;
 }
 
 .ew-head {
@@ -3332,6 +3410,21 @@ textarea::placeholder {
 
 .ask-box {
   width: 620px;
+}
+
+.warn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-body);
+}
+
+.warn-list li::marker {
+  color: var(--warn);
 }
 
 .ask-row {
@@ -4645,6 +4738,130 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
+/* ── 录入页：右侧最近录入 ── */
+.ew-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: calc(100vh - 100px);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ew-side-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.ew-side-head b {
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.ew-side-head span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.ew-side-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.ew-side-none {
+  padding: 8px 4px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.ew-side-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+.ew-hi {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ew-hi:hover {
+  border-color: var(--primary);
+}
+
+.ew-hi.on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.ew-hi-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ew-hi-top b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.ew-hi.on .ew-hi-top b {
+  color: var(--primary);
+}
+
+.ew-hi-top em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.ew-hi-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ew-hi-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ew-hi-empty {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
 /* 录单弹窗：商品认品类的提示行 */
 .sd-hint {
   margin-top: 4px;
@@ -4676,4 +4893,620 @@ textarea::placeholder {
   width: 122px;
   height: 27px;
   font-size: 12.5px;
+}
+
+/* ---------- 滚动条：常驻显示，别跟着系统自动隐藏 ---------- */
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-subtle);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-faint);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--bg-subtle);
+}
+
+/* ===== 薪酬台账（3.1-M6） ===== */
+/* 这页有两张表，不能套 pur-page 的固定视口高度，否则第二张被挤没 */
+.sl-page {
+  height: auto;
+  min-height: 0;
+}
+
+.sl-params {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.sl-params label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sl-param-in {
+  width: 54px;
+  text-align: center;
+}
+
+.sl-dim {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.82em;
+}
+
+.sl-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sl-sec-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.sl-sec-h h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.sl-sec-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sl-add {
+  margin-left: auto;
+  align-self: center;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-body);
+  border-radius: 7px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sl-add:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.sl-saving {
+  margin-left: auto;
+  align-self: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 档案表：格子里的输入框平时不描边，点进去才显形 */
+.sl-arch-wrap {
+  max-height: 246px;
+}
+
+.sl-arch td {
+  padding: 2px 4px;
+}
+
+/* 档案表只有 6 列，别跟着大表撑到 1140 */
+.ent-table.sl-arch {
+  min-width: 700px;
+}
+
+/* 姓名列吃掉所有多余宽度（fixed 布局下不写宽度即为弹性列） */
+.sl-arch th.sl-c-name {
+  width: auto;
+  min-width: 116px;
+}
+
+.sl-c-mode {
+  width: 92px;
+}
+
+.sl-c-money {
+  width: 104px;
+}
+
+.sl-c-st {
+  width: 86px;
+}
+
+.sl-c-op {
+  width: 62px;
+}
+
+.sl-in {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 6px;
+  padding: 5px 6px;
+  font-size: 13px;
+  color: var(--text-strong);
+  font-family: inherit;
+  /* 岗位名太长时截断，聚焦后能横向滚着看全，鼠标悬停也有完整提示 */
+  text-overflow: ellipsis;
+}
+
+.sl-in:hover:not(:disabled) {
+  border-color: var(--border);
+}
+
+.sl-in:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg-card);
+}
+
+.sl-in:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+.sl-in-name {
+  font-weight: 600;
+}
+
+.sl-in-money {
+  text-align: right;
+}
+
+.sl-in-sel {
+  cursor: pointer;
+  padding: 5px 4px;
+}
+
+.sl-op {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sl-del,
+.sl-ok {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.sl-del {
+  color: var(--text-faint);
+}
+
+.sl-del:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.sl-ok {
+  color: var(--primary);
+  font-size: 12px;
+}
+
+.sl-ok:hover {
+  background: var(--primary-soft);
+}
+
+.sl-new-row td {
+  background: var(--primary-soft-2);
+}
+
+/* 月度应发表：一格两行，上面填天数，下面出钱 */
+.sl-month-wrap {
+  max-height: calc(100vh - 430px);
+  min-height: 220px;
+}
+
+.sl-month th,
+.sl-month td {
+  text-align: center;
+}
+
+.sl-month thead th {
+  font-size: 12px;
+  padding: 8px 2px;
+}
+
+.sl-m-name {
+  text-align: left !important;
+  width: 136px;
+  min-width: 136px;
+  max-width: 136px;
+  padding-left: 10px !important;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg-card);
+}
+
+.sl-month thead th.sl-m-name,
+.sl-month tfoot td.sl-m-name {
+  background: var(--bg-subtle);
+  z-index: 4;
+}
+
+.sl-nm {
+  display: block;
+  font-weight: 600;
+  color: var(--text-strong);
+  font-size: 13px;
+  padding: 3px 0;
+}
+
+.sl-m-cur {
+  background: var(--primary-soft-2);
+}
+
+.sl-cell {
+  padding: 2px 2px !important;
+}
+
+.sl-duty {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 5px;
+  text-align: center;
+  font-size: 13px;
+  padding: 2px 0;
+  color: var(--text-strong);
+  font-family: inherit;
+}
+
+.sl-duty:hover {
+  border-color: var(--border);
+}
+
+.sl-duty:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg-card);
+}
+
+.sl-amt {
+  display: block;
+  font-size: 11px;
+  line-height: 15px;
+  min-height: 15px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-amt-lg {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-m-total {
+  width: 96px;
+  min-width: 96px;
+  font-weight: 600;
+  color: var(--text-strong);
+  text-align: right !important;
+  padding-right: 10px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-cell-total {
+  background: var(--bg-subtle);
+}
+
+/* 有登记但算出 0 元：多半是日薪制没填日薪标准，标红提醒 */
+.sl-amt-warn {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+
+/* ===== 顶栏日期（2026-12-14） ===== */
+.date-badge {
+  position: relative;
+}
+
+.date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 8px;
+  padding: 5px 9px;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text-body);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.date-chip:hover,
+.date-chip.active {
+  border-color: var(--border);
+  background: var(--bg-hover);
+}
+
+.date-solar {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.date-week {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.date-lunar {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding-left: 7px;
+  border-left: 1px solid var(--border);
+}
+
+.date-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 286px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+.date-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.date-pop-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+  flex: 1;
+  text-align: center;
+}
+
+.date-nav {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  border-radius: 6px;
+  color: var(--text-body);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  font-family: inherit;
+}
+
+.date-nav:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.date-today-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 3px 7px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.date-today-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.date-pop-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 4px;
+}
+
+.date-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.date-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 0 3px;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.date-cell-d {
+  font-size: 12px;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.date-cell-l {
+  font-size: 9px;
+  color: var(--text-faint);
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: scale(0.96);
+}
+
+.date-cell.outside .date-cell-d,
+.date-cell.outside .date-cell-l {
+  color: var(--text-faint);
+  opacity: 0.45;
+}
+
+.date-cell.today {
+  background: var(--primary-soft);
+}
+
+.date-cell.today .date-cell-d {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.date-cell.today .date-cell-l {
+  color: var(--primary);
+}
+
+/* ===== 发放记录（2026-12-14） ===== */
+.sl-pay-sum {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sl-pay-sum > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card-alt);
+}
+
+.sl-pay-sum span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sl-pay-sum strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-pay-sum strong.sl-owed {
+  color: var(--danger);
+}
+
+.sl-pay-wrap {
+  max-height: 268px;
+}
+
+.ent-table.sl-pay-tb {
+  min-width: 620px;
+}
+
+.sl-p-date {
+  width: 112px;
+}
+
+.sl-p-name {
+  width: 132px;
+}
+
+.sl-p-amt {
+  width: 128px;
+}
+
+.sl-p-op {
+  width: 56px;
+}
+
+.sl-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 每人欠款（2026-12-14） ===== */
+.sl-sub-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.sl-sub-h em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sl-owe-wrap {
+  max-height: none;
+}
+
+.ent-table.sl-owe-tb {
+  min-width: 520px;
+}
+
+.sl-o-name {
+  width: 40%;
+}
+
+.sl-o-amt {
+  width: 20%;
+}
+
+.sl-owe-pos {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.sl-stray {
+  margin: 6px 0 18px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--warn-deep);
 }

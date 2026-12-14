@@ -36,6 +36,8 @@ import type {
   WritebackPreview,
   WritebackResult
 } from '../main/services/ledger-writeback.service'
+import type { EmployeeInput, SalaryData } from '../main/services/salary.service'
+import type { SalaryParams } from '../main/services/salary.calc'
 
 contextBridge.exposeInMainWorld('appInfo', {
   platform: process.platform,
@@ -230,5 +232,17 @@ contextBridge.exposeInMainWorld('expenseApi', {
 contextBridge.exposeInMainWorld('uiApi', {
   getPrefs: () => ipcRenderer.invoke('ui:prefs:get'),
   setTheme: (theme: string) => ipcRenderer.invoke('ui:prefs:setTheme', theme)
+})
+
+contextBridge.exposeInMainWorld('salaryApi', {
+  get: () => ipcRenderer.invoke('salary:get') as Promise<SalaryData>,
+  saveEmployee: (input: EmployeeInput) =>
+    ipcRenderer.invoke('salary:saveEmployee', input) as Promise<SalaryData>,
+  deleteEmployee: (id: string) => ipcRenderer.invoke('salary:deleteEmployee', id) as Promise<SalaryData>,
+  setDuty: (id: string, monthIndex: number, duty: number | null) =>
+    ipcRenderer.invoke('salary:setDuty', id, monthIndex, duty) as Promise<SalaryData>,
+  saveParams: (patch: Partial<SalaryParams>) =>
+    ipcRenderer.invoke('salary:saveParams', patch) as Promise<SalaryData>,
+  reset: () => ipcRenderer.invoke('salary:reset') as Promise<SalaryData>
 })
 

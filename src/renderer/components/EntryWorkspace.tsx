@@ -3,7 +3,7 @@ import type {
   Money3,
   OpeningBalance,
   PayKind,
-  PurchaseAppend,
+  PurchaseInput,
   PurchaseItem,
   SalesDay,
   SalesInput
@@ -147,10 +147,33 @@ export default function EntryWorkspace() {
   const [success, setSuccess] = useState('')
   const [askRows, setAskRows] = useState<AskRow[]>([])
   const [askResolve, setAskResolve] = useState<((rows: AskRow[]) => void) | null>(null)
+  const [warns, setWarns] = useState<string[]>([])
+  const [warnResolve, setWarnResolve] = useState<((go: boolean) => void) | null>(null)
 
   const byDate = useMemo(() => new Map(sales.map((s) => [s.date, s])), [sales])
   const existing = byDate.get(date)
   const prev = useMemo(() => prevBalanceOf(sales, date), [sales, date])
+
+  /** 最近录入的日子，点一下直接跳到那天改 */
+  const recentDays = useMemo(
+    () =>
+      sales
+        .slice()
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 20),
+    [sales]
+  )
+
+  /** 每天录过哪些科目，侧栏里照着原样回显，方便对着查错 */
+  const dayItems = useMemo(() => {
+    const m = new Map<string, PurchaseItem[]>()
+    for (const p of purchases) {
+      const arr = m.get(p.date)
+      if (arr) arr.push(p)
+      else m.set(p.date, [p])
+    }
+    return m
+  }, [purchases])
 
   /** 供货商名 → 它平时记的品类，用来给支出归口 */
   const supplierKind = useMemo(() => {
@@ -232,6 +255,14 @@ export default function EntryWorkspace() {
     })
   }
 
+  /** 弹出「这几处对不上」，用户点继续就往下存 */
+  const askWarn = (list: string[]): Promise<boolean> => {
+    return new Promise((resolve) => {
+      setWarns(list)
+      setWarnResolve(() => resolve)
+    })
+  }
+
   const doSave = async () => {
     const next: Partial<Record<FieldKey, string>> = {}
     const nums: Record<FieldKey, number> = {} as Record<FieldKey, number>
@@ -266,6 +297,44 @@ export default function EntryWorkspace() {
       return
     }
 
+    // 存之前先自检一遍：只提醒不拦路，用户点「继续存」照存
+    const issues: string[] = []
+    const hasPrevDay = sales.some((s) => s.date < date)
+    if (date > todayStr()) {
+      issues.push(`日期 ${date} 还没到，是提前记的吗`)
+    }
+    for (const a of preview) {
+      // 这天之前一条记录都没有时，上日余额是 0，判余额没意义
+      if (hasPrevDay && a.bal !== null && a.bal < 0) {
+        issues.push(`${a.name}余额算下来是 ${money(a.bal)}，支出比手上的钱还多`)
+      }
+    }
+    const inSum = round2(nums.iw + nums.ia + nums.ic)
+    const revSum = round2(nums.dining + nums.lodging + nums.banquet)
+    if (revSum === 0 && inSum > 1) {
+      issues.push(`营收没填，但三个账户进账合计 ${money(inSum)}，是不是营收漏了`)
+    }
+    if (revSum > 0 && inSum === 0) {
+      issues.push(`营收写了 ${money(revSum)}，但三个账户一分进账都没填`)
+    }
+    const recSum = round2(nums.discount + nums.hospitality)
+    if (revSum > 0 && recSum > revSum) {
+      issues.push(`优惠加招待 ${money(recSum)}，比营收 ${money(revSum)} 还多`)
+    }
+    for (const a of ACCOUNTS) {
+      const f = parseFlow(fields[a.outK])
+      if (!f.name && f.amount !== null && f.amount > 0) {
+        issues.push(`${a.name}支出 ${money(f.amount)} 没写科目名，这笔不进科目账`)
+      }
+    }
+    if (issues.length > 0) {
+      const go = await askWarn(issues)
+      if (!go) {
+        setTip('先改，改完再存。')
+        return
+      }
+    }
+
     // 支出里带了项目名的，先归口
     const named: AskRow[] = []
     for (const a of ACCOUNTS) {
@@ -275,33 +344,46 @@ export default function EntryWorkspace() {
       named.push({ raw: f.raw, name: f.name, amount: f.amount, account: a.name, decision: 'supplier' })
     }
 
-    const appends: PurchaseAppend[] = []
+    // 同一天同一科目先合并成一条合计：金额是当天的总数，不是往历史记录上垒
+    const agg = new Map<string, { kind: PayKind; supplier: string; amount: number; settle: number }>()
+    const addAgg = (kind: PayKind, supplier: string, amount: number, settle: number) => {
+      const key = `${kind}|${supplier}`
+      const cur = agg.get(key) ?? { kind, supplier, amount: 0, settle: 0 }
+      agg.set(key, {
+        kind,
+        supplier,
+        amount: round2(cur.amount + amount),
+        settle: round2(cur.settle + settle)
+      })
+    }
+
     const unknown: AskRow[] = []
     for (const n of named) {
       const k = supplierKind.get(n.name)
       if (k) {
-        appends.push({ date, kind: k, supplier: n.name, settle: n.amount })
+        // 供货商：付的是旧账，只算结算，不算新发生的进货
+        addAgg(k, n.name, 0, n.amount)
         continue
       }
       if (costNames.has(n.name)) {
-        appends.push({ date, kind: '消耗', supplier: n.name, settle: n.amount })
+        // 消耗成本当场付清：发生的费用额和结算额是同一个数
+        addAgg('消耗', n.name, n.amount, n.amount)
         continue
       }
       if (wageNames.has(n.name)) {
-        appends.push({ date, kind: '工资', supplier: n.name, settle: n.amount })
+        addAgg('工资', n.name, 0, n.amount)
         continue
       }
       unknown.push(n)
     }
 
-    let picked: AskRow[] = []
     if (unknown.length > 0) {
-      picked = await askUser(unknown)
+      const picked = await askUser(unknown)
       for (const p of picked) {
         if (p.decision === 'supplier') {
-          appends.push({ date, kind: '食材', supplier: p.name, settle: p.amount })
+          addAgg('食材', p.name, 0, p.amount)
         } else if (p.decision === 'cost') {
-          appends.push({ date, kind: '消耗', supplier: p.name, settle: p.amount })
+          addAgg('消耗', p.name, p.amount, p.amount)
         }
       }
     }
@@ -336,9 +418,27 @@ export default function EntryWorkspace() {
       }
 
       let syncText = ''
-      if (appends.length > 0) {
-        const rows = await window.ledgerApi.appendPurchases(appends)
-        syncText = `同步到${rows.map((x) => `${x.kind}·${x.supplier} 结算 ${money(x.settle)}`).join('、')}。`
+      if (agg.size > 0) {
+        // 这天已经有同科目的记录就覆盖它，没有才新建；备注、商品、小类不传会原样留着
+        const inputs: PurchaseInput[] = []
+        for (const a of agg.values()) {
+          const hit = purchases.find(
+            (p) => p.date === date && p.kind === a.kind && p.supplier === a.supplier
+          )
+          inputs.push({
+            ...(hit ? { id: hit.id } : {}),
+            date,
+            kind: a.kind,
+            supplier: a.supplier,
+            // 供货商/工资这次只是付款，保留原来记的进货额或应发额，别被抹成 0
+            amount: a.amount !== 0 ? a.amount : (hit?.amount ?? 0),
+            settle: a.settle
+          })
+        }
+        const rows = await window.ledgerApi.savePurchaseBatch(inputs)
+        syncText = `同步到${rows
+          .map((x) => `${x.kind}·${x.supplier} 费用 ${money(x.amount)}／结算 ${money(x.settle)}`)
+          .join('、')}。`
       }
 
       let tail = ''
@@ -370,6 +470,12 @@ export default function EntryWorkspace() {
     if (askResolve) askResolve(rows)
     setAskResolve(null)
     setAskRows([])
+  }
+
+  const answerWarn = (go: boolean) => {
+    if (warnResolve) warnResolve(go)
+    setWarnResolve(null)
+    setWarns([])
   }
 
   return (
@@ -487,8 +593,76 @@ export default function EntryWorkspace() {
         <button className="btn" onClick={() => void doSave()} disabled={saving}>
           {saving ? '保存中…' : '保存并写回账本'}
         </button>
-        <span className="ew-hint">同一天再存一次是覆盖更新，不是叠加。</span>
+        <span className="ew-hint">同一天再存一次是覆盖：营收、余额、支出都按当天的数重算，不会叠加。</span>
       </div>
+
+      <aside className="ew-side">
+        <div className="ew-side-head">
+          <b>最近录入</b>
+          <span>点一天跳过去改</span>
+        </div>
+        <div className="ew-side-list">
+          {recentDays.length === 0 && <div className="ew-side-none">还没录过，从今天开始</div>}
+          {recentDays.map((s) => {
+            const rev = round2(s.dining + s.lodging + s.banquet)
+            const items = dayItems.get(s.date) ?? []
+            return (
+              <button
+                key={s.date}
+                className={`ew-hi${s.date === date ? ' on' : ''}`}
+                onClick={() => loadForDate(s.date)}
+              >
+                <div className="ew-hi-top">
+                  <b>{s.date.slice(5)}</b>
+                  <em>{money(rev)}</em>
+                </div>
+                {items.length > 0 ? (
+                  <div className="ew-hi-tags">
+                    {items.map((p) => (
+                      <span className="ew-hi-tag" key={p.id}>
+                        {p.supplier} {money(p.amount || p.settle)}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="ew-hi-empty">没记支出</div>
+                )}
+              </button>
+            )
+          })}
+        </div>
+        <div className="ew-side-foot">
+          只列带科目名的支出。纯数字的支出不进科目账，这儿看不到。
+        </div>
+      </aside>
+
+      {warns.length > 0 && (
+        <div className="sd-mask">
+          <div className="sd-box ask-box">
+            <div className="sd-head">
+              <div>
+                <div className="sd-title">这几处对不上，先看一眼</div>
+                <div className="sd-sub">不影响保存，觉得没问题就点「继续存」</div>
+              </div>
+            </div>
+            <div className="sd-body">
+              <ul className="warn-list">
+                {warns.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="sd-foot">
+              <button className="btn btn-ghost" onClick={() => answerWarn(false)}>
+                回去改
+              </button>
+              <button className="btn" onClick={() => answerWarn(true)}>
+                没问题，继续存
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {askRows.length > 0 && (
         <div className="sd-mask">

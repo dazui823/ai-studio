@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { PurchaseItem, QuoteItem } from '../../main/services/ledger.service'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { OpeningBalance, PayKind, PurchaseItem, QuoteItem } from '../../main/services/ledger.service'
 import { cellNum } from '../src/utils/calc'
 import { parsePurchaseText } from '../src/utils/purchase-parse'
 
-const KINDS = ['食材', '酒水', '餐具', '消耗', '工资'] as const
-type Kind = (typeof KINDS)[number]
+const ALL_KINDS = ['食材', '酒水', '餐具', '消耗', '工资'] as const
+type Kind = (typeof ALL_KINDS)[number]
 
 interface Props {
   open: boolean
@@ -12,6 +12,16 @@ interface Props {
   initial?: PurchaseItem | null
   /** 当前月份，一句话记账没写日期时用它补 */
   month: string
+  /** 金额的叫法：进货 / 费用 */
+  word?: string
+  /** 名字那一栏的叫法：供货商 / 科目 */
+  nameLabel?: string
+  /** 这一页能录的品类；不传就是全部 */
+  kinds?: readonly PayKind[]
+  /** 要不要显示「商品」栏。只有进货才需要认小类 */
+  showProduct?: boolean
+  /** 名字下拉里不出现的词（消耗成本页用来藏掉「工资」） */
+  hideNames?: readonly string[]
   onClose: () => void
   onSaved: (text: string) => void
 }
@@ -29,7 +39,18 @@ function money(n: number): string {
   return n.toFixed(2)
 }
 
-export default function PurchaseDialog({ open, initial, month, onClose, onSaved }: Props) {
+export default function PurchaseDialog({
+  open,
+  initial,
+  month,
+  word = '进货',
+  nameLabel = '供货商',
+  kinds = ALL_KINDS,
+  showProduct = true,
+  hideNames = [],
+  onClose,
+  onSaved
+}: Props) {
   const [date, setDate] = useState(todayStr())
   const [supplier, setSupplier] = useState('')
   const [kind, setKind] = useState<Kind>('食材')
@@ -41,6 +62,13 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
   const [matchNote, setMatchNote] = useState('')
   const [quotes, setQuotes] = useState<QuoteItem[]>([])
   const [suppliers, setSuppliers] = useState<string[]>([])
+  /** 员工名单，用来把工资的人名从名字下拉里剔掉 */
+  const [staff, setStaff] = useState<string[]>([])
+  const [allPurchases, setAllPurchases] = useState<PurchaseItem[]>([])
+  const [openings, setOpenings] = useState<OpeningBalance[]>([])
+  /** 名字对不上页面时的确认，等用户点 */
+  const [conflicts, setConflicts] = useState<Array<{ name: string; other: PayKind }>>([])
+  const [conflictResolve, setConflictResolve] = useState<((ok: boolean) => void) | null>(null)
   const [quick, setQuick] = useState('')
   const [quickMsg, setQuickMsg] = useState('')
   const [tip, setTip] = useState('')
@@ -58,7 +86,7 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
     if (initial) {
       setDate(initial.date)
       setSupplier(initial.supplier)
-      setKind((KINDS.includes(initial.kind as Kind) ? initial.kind : '食材') as Kind)
+      setKind((kinds.includes(initial.kind) ? initial.kind : (kinds[0] ?? '食材')) as Kind)
       setAmount(initial.amount ? String(initial.amount) : '')
       setSettle(initial.settle ? String(initial.settle) : '')
       setNote(initial.note ?? '')
@@ -68,7 +96,7 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
     } else {
       setDate(todayStr())
       setSupplier('')
-      setKind('食材')
+      setKind((kinds[0] ?? '食材') as Kind)
       setAmount('')
       setSettle('')
       setNote('')
@@ -77,8 +105,16 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
       setMatchNote('')
     }
     void window.ledgerApi.suppliers().then(setSuppliers)
-    void window.ledgerApi.get().then((d) => setQuotes(d.quotes))
-  }, [open, initial])
+    void window.salaryApi
+      .get()
+      .then((d) => setStaff(d.employees.map((e) => e.name)))
+      .catch(() => setStaff([]))
+    void window.ledgerApi.get().then((d) => {
+      setQuotes(d.quotes)
+      setAllPurchases(d.purchases)
+      setOpenings(d.openings)
+    })
+  }, [open, initial, kinds])
 
   /** 报价表里的商品名 → 品类，用来录单时自动认小类 */
   const quoteMap = useMemo(() => {
@@ -93,6 +129,41 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
   }, [quotes])
 
   const productNames = useMemo(() => Array.from(quoteMap.keys()), [quoteMap])
+
+  /** 每个名字在哪些品类下出现过 */
+  const kindsOfName = useMemo(() => {
+    const m = new Map<string, Set<string>>()
+    for (const p of allPurchases) {
+      const n = (p.supplier ?? '').trim()
+      if (!n) continue
+      const set = m.get(n) ?? new Set<string>()
+      set.add(p.kind)
+      m.set(n, set)
+    }
+    return m
+  }, [allPurchases])
+
+  /**
+   * 名字下拉：只留本页这几个品类下用过的名字。
+   * 消耗成本页还要把员工真名剔掉——工资是去薪酬页记发放的，混进科目里只会挑花眼。
+   */
+  const nameOptions = useMemo(() => {
+    const allow = new Set<string>(kinds)
+    const staffSet = new Set(staff)
+    const hide = new Set(hideNames)
+    const out: string[] = []
+    for (const s of suppliers) {
+      if (staffSet.has(s) || hide.has(s)) continue
+      const ks = kindsOfName.get(s)
+      if (!ks) continue
+      let hit = false
+      ks.forEach((k) => {
+        if (allow.has(k)) hit = true
+      })
+      if (hit) out.push(s)
+    }
+    return out
+  }, [suppliers, kindsOfName, kinds, staff, hideNames])
 
   /** 小类候选：报价表里出现过的品类。「散户」是报价表里的脏数据，不是品类，剔掉 */
   const subKindOptions = useMemo(() => {
@@ -140,10 +211,10 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
   const submit = async () => {
     const errs: string[] = []
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) errs.push('日期没选对，点一下日期框重选')
-    if (!supplier.trim()) errs.push('供货商没填，从下拉里选一个或者直接打名字')
-    if (!amount.trim() && !settle.trim()) errs.push('进货金额和结算金额至少填一个')
+    if (!supplier.trim()) errs.push(`${nameLabel}没填，从下拉里选一个或者直接打名字`)
+    if (!amount.trim() && !settle.trim()) errs.push(`${word}金额和结算金额至少填一个`)
     if (amount.trim() && amountNum === undefined) {
-      errs.push(`进货金额「${amount.trim()}」算不出数，只能填数字和 + - * /`)
+      errs.push(`${word}金额「${amount.trim()}」算不出数，只能填数字和 + - * /`)
     }
     if (settle.trim() && settleNum === undefined) {
       errs.push(`结算金额「${settle.trim()}」算不出数，只能填数字和 + - * /`)
@@ -151,6 +222,16 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
     if (errs.length > 0) {
       setTip(errs.join('；'))
       return
+    }
+
+    // 这个名字在别的账里出现过（比如供货商名字录到了消耗成本），先问一句
+    const other = otherKindOf(supplier)
+    if (other) {
+      const ok = await askConflict([{ name: supplier.trim(), other }])
+      if (!ok) {
+        setTip(`那先别记，改个名字，或者去「${other}」那一页记。`)
+        return
+      }
     }
 
     setSaving(true)
@@ -167,13 +248,53 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
         product: product.trim(),
         subKind
       })
-      setDone(`${saved.date} · ${saved.supplier} 已记：进货 ${money(saved.amount)}、结算 ${money(saved.settle)}`)
-      onSaved(`${saved.date} ${saved.supplier} 已记入供货商账`)
+      setDone(`${saved.date} · ${saved.supplier} 已记：${word} ${money(saved.amount)}、结算 ${money(saved.settle)}`)
+      onSaved(`${saved.date} ${saved.supplier} 已记入账`)
     } catch (e) {
       setTip(`保存失败：${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setSaving(false)
     }
+  }
+
+  /** 一句话记账猜出来的品类如果不在本页范围内，就落到本页第一个，别跨页乱记 */
+  const pickKind = (k: PayKind): PayKind => (kinds.includes(k) ? k : (kinds[0] ?? '食材'))
+
+  /** 全账本里 名字 → 它属于哪个品类 */
+  const kindOfName = useMemo(() => {
+    const m = new Map<string, PayKind>()
+    for (const p of allPurchases) {
+      const n = (p.supplier ?? '').trim()
+      if (n && !m.has(n)) m.set(n, p.kind)
+    }
+    for (const o of openings) {
+      const n = (o.supplier ?? '').trim()
+      if (n && !m.has(n)) m.set(n, o.kind)
+    }
+    return m
+  }, [allPurchases, openings])
+
+  /** 这个名字在别的账里出现过、但不在本页范围内 → 返回它本来的品类 */
+  const otherKindOf = useCallback(
+    (name: string): PayKind | null => {
+      const k = kindOfName.get(name.trim())
+      if (!k) return null
+      return kinds.includes(k) ? null : k
+    },
+    [kindOfName, kinds]
+  )
+
+  const askConflict = (list: Array<{ name: string; other: PayKind }>): Promise<boolean> => {
+    return new Promise((resolve) => {
+      setConflicts(list)
+      setConflictResolve(() => resolve)
+    })
+  }
+
+  const answerConflict = (ok: boolean) => {
+    if (conflictResolve) conflictResolve(ok)
+    setConflictResolve(null)
+    setConflicts([])
   }
 
   const quickSubmit = async () => {
@@ -182,13 +303,28 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
       setTip(res.errors.length > 0 ? res.errors.join('；') : '换个写法，比如「12.10 李强1000元」')
       return
     }
+
+    // 一句话里混进了别页的名字，一次列清楚
+    const stray = new Map<string, PayKind>()
+    for (const i of res.items) {
+      const o = otherKindOf(i.supplier)
+      if (o) stray.set(i.supplier.trim(), o)
+    }
+    if (stray.size > 0) {
+      const ok = await askConflict(Array.from(stray, ([name, other]) => ({ name, other })))
+      if (!ok) {
+        setTip('先别记，把这几个名字改掉或换到对应页面记。')
+        return
+      }
+    }
+
     setSaving(true)
     setTip('')
     try {
       const rows = await window.ledgerApi.savePurchaseBatch(
         res.items.map((i) => ({
           date: i.date,
-          kind: i.kind,
+          kind: pickKind(i.kind),
           supplier: i.supplier,
           amount: i.amount,
           settle: i.settle,
@@ -205,14 +341,14 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
       const parts: string[] = []
       byDate.forEach((v, d) => {
         const bits: string[] = []
-        if (v.amount) bits.push(`进货 ${money(v.amount)}`)
+        if (v.amount) bits.push(`${word} ${money(v.amount)}`)
         if (v.settle) bits.push(`结算 ${money(v.settle)}`)
         parts.push(`${d.slice(5)} ${bits.join(' / ')}`)
       })
       setQuickMsg(`已记 ${rows.length} 笔 · ${parts.join('；')}`)
       setQuick('')
       if (res.errors.length > 0) setTip(`这几处没看懂：${res.errors.join('；')}`)
-      onSaved(`已记 ${rows.length} 笔进货/结算`)
+      onSaved(`已记 ${rows.length} 笔${word}/结算`)
     } catch (e) {
       setTip(`记账失败：${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -227,24 +363,55 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
       <div className="sd-box" role="dialog" aria-modal="true">
         <div className="sd-head">
           <div>
-            <div className="sd-title">{editing ? '改进货这一笔' : '记一笔进货'}</div>
+            <div className="sd-title">{editing ? `改${word}这一笔` : `记一笔${word}`}</div>
             <div className="sd-sub">
-              进货金额是成本口径，结算金额是付给供货商的钱，两个分开记
+              {word}金额是成本口径，结算金额是付出去的钱，两个分开记
             </div>
           </div>
-          <button className="sd-x" onClick={onClose} title="关闭">
+          <button
+            className="sd-x"
+            onClick={() => {
+              if (conflicts.length > 0) answerConflict(false)
+              onClose()
+            }}
+            title="关闭"
+          >
             ✕
           </button>
         </div>
 
         <div className="sd-body">
+          {conflicts.length > 0 && (
+            <div className="pur-conflict">
+              <b>这几个名字不在本页账里</b>
+              <ul>
+                {conflicts.map((c) => (
+                  <li key={c.name}>
+                    「{c.name}」账上一直按 <em>{c.other}</em> 记，{nameLabel}这一栏是不是填错了
+                  </li>
+                ))}
+              </ul>
+              <div className="pur-conflict-acts">
+                <button className="btn btn-ghost" onClick={() => answerConflict(false)}>
+                  回去改
+                </button>
+                <button className="btn" onClick={() => answerConflict(true)}>
+                  就按「{kind}」记
+                </button>
+              </div>
+            </div>
+          )}
           {!editing && (
             <div className="sd-card">
               <div className="sd-card-title">一句话记账（多笔用逗号隔开）</div>
               <div className="pur-quick-row">
                 <input
                   value={quick}
-                  placeholder="12.10 李强1000元    /    12.11结算：电费300，日杂百货50"
+                  placeholder={
+                    showProduct
+                      ? '12.10 李强1000元    /    12.11 结算：李强800'
+                      : '12.11 电费300    /    12.12 结算：水费120'
+                  }
                   onChange={(e) => {
                     setQuick(e.target.value)
                     setQuickMsg('')
@@ -259,7 +426,7 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
                 </button>
               </div>
               <div className="sd-flow-note">
-                不写「结算/付/还」，一律按进货记；写了才算付款。
+                不写「结算/付/还」，一律按{word}记；写了才算付款。
               </div>
               {quickMsg && <div className="pur-quick-msg">{quickMsg}</div>}
             </div>
@@ -273,7 +440,7 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
             <label className="sd-f">
               <span>品类</span>
               <select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
-                {KINDS.map((k) => (
+                {kinds.map((k) => (
                   <option key={k} value={k}>
                     {k}
                   </option>
@@ -281,22 +448,25 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
               </select>
             </label>
             <label className="sd-f sd-span2">
-              <span>供货商</span>
+              <span>{nameLabel}</span>
               <input
+                className="sd-text"
                 list="pur-dlg-suppliers"
                 placeholder="选或直接打"
                 value={supplier}
                 onChange={(e) => setSupplier(e.target.value)}
               />
               <datalist id="pur-dlg-suppliers">
-                {suppliers.map((s) => (
+                {nameOptions.map((s) => (
                   <option key={s} value={s} />
                 ))}
               </datalist>
             </label>
+            {showProduct && (
             <label className="sd-f sd-span2">
               <span>商品</span>
               <input
+                className="sd-text"
                 list="pur-dlg-products"
                 placeholder="打商品名，自动认品类（可不填）"
                 value={product}
@@ -339,8 +509,9 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
                 </div>
               )}
             </label>
+            )}
             <label className="sd-f">
-              <span>进货金额</span>
+              <span>{word}金额</span>
               <input
                 inputMode="decimal"
                 placeholder="成本口径"
@@ -359,7 +530,12 @@ export default function PurchaseDialog({ open, initial, month, onClose, onSaved 
             </label>
             <label className="sd-f sd-span2">
               <span>备注</span>
-              <input placeholder="可不填" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input
+                className="sd-text"
+                placeholder="可不填"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </label>
           </div>
 

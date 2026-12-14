@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { OpeningBalance, PurchaseItem } from '../../main/services/ledger.service'
+import type { OpeningBalance, PayKind, PurchaseItem } from '../../main/services/ledger.service'
 import PurchaseDialog from './PurchaseDialog'
-import Pager from './Pager'
 
-const KINDS = ['食材', '酒水', '餐具'] as const
-const PAGE_SIZE = 10
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -29,7 +26,27 @@ interface SupplierStat {
   payable: number
 }
 
-export default function PurchasePanel() {
+interface Props {
+  /** 这一页管哪些品类 */
+  kinds: readonly PayKind[]
+  title: string
+  hint: string
+  /** 金额的叫法：供货商页是「进货」，消耗成本页是「费用」 */
+  word?: string
+  /** 明细表第二列表头：供货商 / 科目 */
+  nameLabel?: string
+  /** 这个页面上不认的名字，列表和合计都跳过（消耗成本页用来藏掉「工资」） */
+  hiddenNames?: readonly string[]
+}
+
+export default function PurchasePanel({
+  kinds,
+  title,
+  hint,
+  word = '进货',
+  nameLabel = '供货商',
+  hiddenNames = []
+}: Props) {
   const [month, setMonth] = useState(todayStr().slice(0, 7))
   const [items, setItems] = useState<PurchaseItem[]>([])
   const [openings, setOpenings] = useState<OpeningBalance[]>([])
@@ -37,7 +54,6 @@ export default function PurchasePanel() {
   const [editing, setEditing] = useState<PurchaseItem | null>(null)
   const [banner, setBanner] = useState('')
   const [rankAll, setRankAll] = useState(false)
-  const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<{ title: string; lines: string[]; onOk?: () => void } | null>(
     null
   )
@@ -71,11 +87,13 @@ export default function PurchasePanel() {
     void load()
   }, [])
 
-  /** 消耗成本、工资已经分到独立页面，这里只看进货类供货商 */
-  const scoped = useMemo(
-    () => items.filter((i) => (KINDS as readonly string[]).includes(i.kind)),
-    [items]
-  )
+  /** 只统计本页负责的品类，并且跳过本页不认的名字（工资归薪酬页管） */
+  const scoped = useMemo(() => {
+    const hide = new Set(hiddenNames)
+    return items.filter(
+      (i) => (kinds as readonly string[]).includes(i.kind) && !hide.has(i.supplier.trim())
+    )
+  }, [items, kinds, hiddenNames])
 
   const monthItems = useMemo(
     () =>
@@ -91,16 +109,6 @@ export default function PurchasePanel() {
     const settle = monthItems.reduce((s, i) => s + i.settle, 0)
     return { amount, settle, unpaid: amount - settle, count: monthItems.length }
   }, [monthItems])
-
-  /** 切月份或数据变化后回到第一页，避免停在已不存在的页码上 */
-  useEffect(() => {
-    setPage(1)
-  }, [month, monthItems.length])
-
-  const pageItems = useMemo(
-    () => monthItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [monthItems, page]
-  )
 
   /** 全部月份累计：账上到底还欠多少、一共付了多少 */
   const totals = useMemo(() => {
@@ -129,11 +137,12 @@ export default function PurchasePanel() {
       }
     }
     for (const o of openings) {
-      if (!(KINDS as readonly string[]).includes(o.kind)) continue
+      if (!(kinds as readonly string[]).includes(o.kind)) continue
+      if (hiddenNames.includes(o.supplier.trim())) continue
       ensure(o.supplier).payable += o.amount
     }
     return map
-  }, [scoped, openings, month])
+  }, [scoped, openings, month, kinds, hiddenNames])
 
   /** 每个供货商在明细表里的第一条（用来只显示一次当月合计） */
   const firstRowOf = useMemo(() => {
@@ -169,8 +178,8 @@ export default function PurchasePanel() {
   const byKind = useMemo(() => {
     const map = new Map<string, number>()
     for (const i of monthItems) map.set(i.kind, (map.get(i.kind) ?? 0) + i.amount)
-    return KINDS.map((k) => ({ kind: k, amount: map.get(k) ?? 0 })).filter((x) => x.amount !== 0)
-  }, [monthItems])
+    return kinds.map((k) => ({ kind: k, amount: map.get(k) ?? 0 })).filter((x) => x.amount !== 0)
+  }, [monthItems, kinds])
 
   const shiftMonth = (delta: number) => {
     const [y, m] = month.split('-').map(Number)
@@ -192,7 +201,7 @@ export default function PurchasePanel() {
     setDialog({
       title: '删掉这笔？',
       lines: [
-        `${it.date} · ${it.supplier} · ${it.kind} · 进货 ${money(it.amount)}`,
+        `${it.date} · ${it.supplier} · ${it.kind} · ${word} ${money(it.amount)}`,
         '删了就只能重新录一遍。'
       ],
       onOk: async () => {
@@ -215,10 +224,8 @@ export default function PurchasePanel() {
     <div className="pur-page">
       <div className="ent-head">
         <div>
-          <h2>供货商</h2>
-          <p className="ent-sub">
-            这里看账、对账、改错。记进货和结算统一走右上角「＋ 记一笔」，录完这里自动更新。
-          </p>
+          <h2>{title}</h2>
+          <p className="ent-sub">{hint}</p>
         </div>
         <div className="ent-actions">
           <button className="btn btn-ghost" onClick={() => shiftMonth(-1)}>
@@ -249,7 +256,7 @@ export default function PurchasePanel() {
 
       <div className="pur-stats">
         <div className="pur-stat">
-          <span>本月进货</span>
+          <span>本月{word}</span>
           <strong>{money(sums.amount)}</strong>
           <em>{sums.count} 笔</em>
         </div>
@@ -261,7 +268,7 @@ export default function PurchasePanel() {
         <div className="pur-stat">
           <span>本月新增未结</span>
           <strong className={sums.unpaid > 0 ? 'pur-owe' : ''}>{money(sums.unpaid)}</strong>
-          <em>进货 − 结算</em>
+          <em>{word} − 结算</em>
         </div>
         <div className="pur-stat">
           <span>累计已付</span>
@@ -273,26 +280,28 @@ export default function PurchasePanel() {
           <strong className={totals.unpaid > 0 ? 'pur-owe' : ''}>{money(totals.unpaid)}</strong>
           <em>不含上月余欠</em>
         </div>
-        <div className="pur-stat pur-stat-kinds">
-          <span>本月品类构成</span>
-          <div className="pur-kinds">
-            {byKind.length === 0 && <em>本月还没记</em>}
-            {byKind.map((k) => (
-              <i key={k.kind}>
-                {k.kind} {money(k.amount)}
-              </i>
-            ))}
+        {kinds.length > 1 && (
+          <div className="pur-stat pur-stat-kinds">
+            <span>本月品类构成</span>
+            <div className="pur-kinds">
+              {byKind.length === 0 && <em>本月还没记</em>}
+              {byKind.map((k) => (
+                <i key={k.kind}>
+                  {k.kind} {money(k.amount)}
+                </i>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="rank-wrap">
         <div className="rank-card">
           <div className="rank-title">
-            本月进货总额榜
-            <span>{amountRank.length} 家</span>
+            本月{word}总额榜
+            <span>{amountRank.length} 个</span>
           </div>
-          {amountRank.length === 0 && <div className="rank-empty">本月还没进货</div>}
+          {amountRank.length === 0 && <div className="rank-empty">本月还没记{word}</div>}
           <div
             className="rank-grid"
             style={{ gridTemplateRows: `repeat(${amountRows}, auto)` }}
@@ -313,7 +322,7 @@ export default function PurchasePanel() {
         <div className="rank-card">
           <div className="rank-title">
             本月结算总额榜
-            <span>{settleRank.length} 家</span>
+            <span>{settleRank.length} 个</span>
           </div>
           {settleRank.length === 0 && <div className="rank-empty">本月还没结算</div>}
           <div
@@ -358,12 +367,12 @@ export default function PurchasePanel() {
             <thead>
               <tr>
                 <th>日期</th>
-                <th>供货商</th>
+                <th>{nameLabel}</th>
                 <th>品类</th>
-                <th>进货</th>
+                <th>{word}</th>
                 <th>结算</th>
                 <th>未结</th>
-                <th>当月进货</th>
+                <th>当月{word}</th>
                 <th>当月结算</th>
                 <th>备注</th>
                 <th>操作</th>
@@ -388,11 +397,11 @@ export default function PurchasePanel() {
             {monthItems.length === 0 && (
               <tr>
                 <td colSpan={10} className="pur-empty">
-                  这个月还没记进货，点右上角「＋ 记一笔」
+                  这个月还没记{word}，点右上角「＋ 记一笔」
                 </td>
               </tr>
             )}
-            {pageItems.map((it) => {
+            {monthItems.map((it) => {
               const first = firstRowOf.get(it.supplier) === it.id
               const stat = supplierStat.get(it.supplier)
               return (
@@ -455,10 +464,8 @@ export default function PurchasePanel() {
         </table>
       </div>
 
-      <Pager page={page} pageSize={PAGE_SIZE} total={monthItems.length} onChange={setPage} />
-
       <div className="book-note">
-        当月进货 / 当月结算只显示在每个供货商的第一条上，其余行留空。
+        当月{word} / 当月结算只显示在每个{nameLabel}的第一条上，其余行留空。
         备注点一下就能填，点别处自动保存。
       </div>
 
@@ -466,6 +473,11 @@ export default function PurchasePanel() {
         open={dlgOpen}
         initial={editing}
         month={month}
+        word={word}
+        nameLabel={nameLabel}
+        kinds={kinds}
+        showProduct={kinds.includes('食材')}
+        hideNames={hiddenNames}
         onClose={() => setDlgOpen(false)}
         onSaved={(text) => {
           setBanner(text)

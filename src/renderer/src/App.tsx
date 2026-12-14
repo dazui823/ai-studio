@@ -12,6 +12,7 @@ import EntryPanel from '../components/EntryPanel'
 import PurchasePanel from '../components/PurchasePanel'
 import EntryWorkspace from '../components/EntryWorkspace'
 import KindBook from '../components/KindBook'
+import SalaryBook from '../components/SalaryBook'
 import LoanPanel from '../components/LoanPanel'
 import QuotePanel from '../components/QuotePanel'
 import RecipeBook from '../components/RecipeBook'
@@ -21,6 +22,7 @@ import ModuleChat from '../components/ModuleChat'
 import ThemeSwitcher from '../components/ThemeSwitcher'
 import SidebarNav, { NAV } from '../components/SidebarNav'
 import { TopSearch, TopAvatar } from '../components/TopBarTools'
+import DateBadge from '../components/DateBadge'
 import DecorLayer from '../components/DecorLayer'
 import { useProjectStore } from '../store/project.store'
 import { useUiStore, type ViewKey } from '../store/ui.store'
@@ -29,7 +31,8 @@ import type { PayKind } from '../../main/services/ledger.service'
 
 const SUPPLIER_KINDS: PayKind[] = ['食材', '酒水', '餐具']
 const COST_KINDS: PayKind[] = ['消耗']
-const WAGE_KINDS: PayKind[] = ['工资']
+/** 消耗成本页不认的科目名：工资改在薪酬页「发放记录」里记，免得同一笔钱记两遍 */
+const COST_HIDDEN_NAMES: string[] = ['工资']
 
 /** 上侧「对话」= 主对话，不绑项目，任何问题都在这儿问。 */
 const MAIN_SCOPE =
@@ -87,6 +90,7 @@ export default function App() {
             </button>
           )}
           <ThemeSwitcher />
+          <DateBadge />
           <TopAvatar />
         </header>
         <div className="main-body">
@@ -97,7 +101,13 @@ export default function App() {
           ) : view === '账本' ? (
             <EntryPanel />
           ) : view === '供货商' ? (
-            <PurchasePanel />
+            <PurchasePanel
+              kinds={SUPPLIER_KINDS}
+              title="供货商"
+              hint="这里看账、对账、改错。记进货和结算统一走右上角「＋ 记一笔」，录完这里自动更新。"
+              word="进货"
+              nameLabel="供货商"
+            />
           ) : view === '供货商档案' ? (
             <KindBook
               title="供货商档案"
@@ -106,19 +116,16 @@ export default function App() {
               owe
             />
           ) : view === '消耗成本' ? (
-            <KindBook
-              title="消耗成本"
-              hint="电费、水费、房租、日杂这些，跟供货商进货分开算。"
+            <PurchasePanel
               kinds={COST_KINDS}
-              owe={false}
+              title="消耗成本"
+              hint="电费、水费、房租、日杂这些，跟供货商进货分开算。记一笔、改错、看流水都在这页。"
+              word="费用"
+              nameLabel="科目"
+              hiddenNames={COST_HIDDEN_NAMES}
             />
           ) : view === '薪酬' ? (
-            <KindBook
-              title="薪酬"
-              hint="员工工资发放和欠薪，按人对账。"
-              kinds={WAGE_KINDS}
-              owe
-            />
+            <SalaryBook />
           ) : view === '贷款' ? (
             <LoanPanel />
           ) : view === '菜单/菜品库' ? (
