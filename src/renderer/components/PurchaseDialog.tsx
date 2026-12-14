@@ -185,8 +185,6 @@ export default function PurchaseDialog({
     const exact = quoteMap.get(t)
     if (exact) return { cat: exact, note: `归类：${exact}` }
 
-    if (t.length < 2) return { cat: '', note: '再多打一个字才能认' }
-
     const cands: { name: string; cat: string }[] = []
     quoteMap.forEach((cat, name) => {
       // 商品名包含输入（「冻」→「冻虾仁」）；或者输入包含商品名（「大白菜」→「白菜」），
@@ -201,6 +199,18 @@ export default function PurchaseDialog({
 
     const top = cands[0]
     const cats = new Set(cands.map((c) => c.cat))
+
+    // 单字太宽：「肉」能对上驴肉、腊肉、扣肉…跨好几个品类，认出来也是猜，让用户自己挑
+    if (t.length === 1 && cats.size > 1) {
+      const kindList = [...cats]
+      const shown = kindList.slice(0, 3).join('、')
+      const moreKind = kindList.length > 3 ? ' 等' : ''
+      return {
+        cat: '',
+        note: `「${t}」对上 ${cands.length} 个，分属 ${shown}${moreKind} ${kindList.length} 个品类，不自动定——后面下拉挑一个`
+      }
+    }
+
     const tail = cats.size > 1 ? `（另有 ${cats.size - 1} 个别的类）` : ''
     return { cat: top.cat, note: `归类：${top.cat} · 对应「${top.name}」${tail}` }
   }
