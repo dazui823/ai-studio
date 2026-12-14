@@ -64,6 +64,7 @@ function blankDraft(): Draft {
 export default function RecipeBook() {
   const [dishes, setDishes] = useState<DishItem[]>([])
   const [quotes, setQuotes] = useState<QuoteRecord[]>([])
+  const [pinned, setPinned] = useState<Record<string, string>>({})
   const [kw, setKw] = useState('')
   const [openId, setOpenId] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -72,10 +73,13 @@ export default function RecipeBook() {
 
   useEffect(() => {
     void window.dishApi.get().then((d) => setDishes(d.items))
-    void window.quoteApi.get().then((d) => setQuotes(d.items))
+    void window.quoteApi.get().then((d) => {
+      setQuotes(d.items)
+      setPinned(d.pinned ?? {})
+    })
   }, [])
 
-  const priceMap = useMemo(() => latestPriceMap(quotes), [quotes])
+  const priceMap = useMemo(() => latestPriceMap(quotes, pinned), [quotes, pinned])
 
   const options = useMemo(() => {
     const seen = new Map<string, { key: string; label: string }>()

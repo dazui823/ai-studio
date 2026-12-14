@@ -34,6 +34,11 @@ export interface QuoteRecord {
 
 export interface QuoteData {
   items: QuoteRecord[]
+  /**
+   * 每个「品名|单位」固定从哪家进货。
+   * 嘴哥店里是固定几家供货，不是谁便宜买谁——所以取价先认这个，没钉才退回比价取最低。
+   */
+  pinned: Record<string, string>
   updatedAt: number
 }
 
@@ -85,7 +90,7 @@ function seedData(): QuoteData {
     note: '',
     updatedAt: 0
   }))
-  return { items, updatedAt: 0 }
+  return { items, pinned: {}, updatedAt: 0 }
 }
 
 async function dataPath(): Promise<string> {
@@ -115,7 +120,19 @@ function normalize(d: Partial<QuoteData> | null | undefined): QuoteData {
       updatedAt: Number(raw.updatedAt) || 0
     })
   }
-  return { items, updatedAt: Number(d?.updatedAt) || 0 }
+  return { items, pinned: normalizePinned(d?.pinned), updatedAt: Number(d?.updatedAt) || 0 }
+}
+
+/** 钉住的供货商：只留非空的键值对，手改坏了不至于把取价拖崩 */
+function normalizePinned(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof k === 'string' && k.includes('|') && typeof v === 'string' && v.trim()) {
+      out[k] = v.trim()
+    }
+  }
+  return out
 }
 
 export async function readQuote(): Promise<QuoteData> {
@@ -223,6 +240,24 @@ export function deleteQuote(id: string): Promise<QuoteData> {
   })
 }
 
+/**
+ * 钉住某样货固定从哪家进。传空字符串就是取消钉，退回比价取最低。
+ * 每月换供货商就再钉一次，不用改历史报价。
+ */
+export function pinSupplier(name: string, unit: string, supplier: string): Promise<QuoteData> {
+  return queued(async () => {
+    const data = await readQuote()
+    const n = (name || '').trim()
+    if (!n) throw new Error('品名不能为空')
+    const key = `${n}|${(unit || '').trim()}`
+    const pinned = { ...data.pinned }
+    const s = (supplier || '').trim()
+    if (s) pinned[key] = s
+    else delete pinned[key]
+    return writeQuote({ ...data, pinned })
+  })
+}
+
 export function resetQuote(): Promise<QuoteData> {
   return queued(async () => writeQuote(seedData()))
 }
@@ -232,4 +267,7 @@ export function registerQuoteIpc(): void {
   ipcMain.handle('quote:save', async (_e, input: QuoteInput) => saveQuote(input))
   ipcMain.handle('quote:delete', async (_e, id: string) => deleteQuote(id))
   ipcMain.handle('quote:reset', async () => resetQuote())
+  ipcMain.handle('quote:pin', async (_e, name: string, unit: string, supplier: string) =>
+    pinSupplier(name, unit, supplier)
+  )
 }

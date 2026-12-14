@@ -64,10 +64,29 @@ export default function QuotePanel() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /** 品名|单位 → 固定从哪家进。取价先认这个，没钉才比价取最低 */
+  const [pinned, setPinned] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    void window.quoteApi.get().then((d) => setItems(d.items))
+    void window.quoteApi.get().then((d) => {
+      setItems(d.items)
+      setPinned(d.pinned ?? {})
+    })
   }, [])
+
+  /** 点供货商标签＝以后固定从他家买，再点一次取消 */
+  const togglePin = async (name: string, unit: string, supplier: string): Promise<void> => {
+    const key = `${name}|${unit}`
+    const next = pinned[key] === supplier ? '' : supplier
+    try {
+      const d = await window.quoteApi.pin(name, unit, next)
+      setItems(d.items)
+      setPinned(d.pinned ?? {})
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   /** 按「品名 + 规格」成组，每组里每个供货商只留最新一条，用来比价 */
   const groups = useMemo<GroupRow[]>(() => {
@@ -307,7 +326,9 @@ export default function QuotePanel() {
       <section className="sl-sec">
         <div className="sl-sec-h">
           <h3>比价</h3>
-          <span className="sl-sec-hint">同一品名同一规格，每家只算最新一条，按便宜到贵排</span>
+          <span className="sl-sec-hint">
+            同一品名同一规格，每家只算最新一条，按便宜到贵排。点供货商名字＝以后固定从他家买，再点一次取消
+          </span>
         </div>
         <div className="ent-table-wrap qt-wrap">
           <table className="ent-table qt-table">
@@ -348,21 +369,28 @@ export default function QuotePanel() {
                   <td>{g.spec || '—'}</td>
                   <td>
                     <div className="qt-tags">
-                      {g.latest.map((x) => (
-                        <span
-                          key={x.id}
-                          className={`qt-tag${x.price === g.min && g.max > g.min ? ' qt-tag-low' : ''}`}
-                          title={`${x.date} 报价${x.freight ? '（含运费）' : '（不含运费）'}`}
-                        >
-                          {x.supplier} {money(x.price)}
-                          {x.delta !== null && x.delta !== 0 && (
-                            <b className={x.delta > 0 ? 'qt-up' : 'qt-down'}>
-                              {x.delta > 0 ? '↑' : '↓'}
-                              {money(Math.abs(x.delta))}
-                            </b>
-                          )}
-                        </span>
-                      ))}
+                      {g.latest.map((x) => {
+                        const isPin = pinned[`${g.name}|${g.unit}`] === x.supplier
+                        return (
+                          <span
+                            key={x.id}
+                            className={`qt-tag${x.price === g.min && g.max > g.min ? ' qt-tag-low' : ''}${
+                              isPin ? ' qt-tag-pin' : ''
+                            }`}
+                            title={`${x.date} 报价${x.freight ? '（含运费）' : '（不含运费）'}\n点击＝以后固定从 ${x.supplier} 买`}
+                            onClick={() => void togglePin(g.name, g.unit, x.supplier)}
+                          >
+                            {isPin && <i className="qt-pin-mark">✓</i>}
+                            {x.supplier} {money(x.price)}
+                            {x.delta !== null && x.delta !== 0 && (
+                              <b className={x.delta > 0 ? 'qt-up' : 'qt-down'}>
+                                {x.delta > 0 ? '↑' : '↓'}
+                                {money(Math.abs(x.delta))}
+                              </b>
+                            )}
+                          </span>
+                        )
+                      })}
                     </div>
                   </td>
                   <td className="pur-num">{money(g.min)}</td>

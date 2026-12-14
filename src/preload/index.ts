@@ -254,7 +254,9 @@ contextBridge.exposeInMainWorld('quoteApi', {
   get: () => ipcRenderer.invoke('quote:get') as Promise<QuoteData>,
   save: (input: QuoteInput) => ipcRenderer.invoke('quote:save', input) as Promise<QuoteData>,
   remove: (id: string) => ipcRenderer.invoke('quote:delete', id) as Promise<QuoteData>,
-  reset: () => ipcRenderer.invoke('quote:reset') as Promise<QuoteData>
+  reset: () => ipcRenderer.invoke('quote:reset') as Promise<QuoteData>,
+  pin: (name: string, unit: string, supplier: string) =>
+    ipcRenderer.invoke('quote:pin', name, unit, supplier) as Promise<QuoteData>
 })
 
 contextBridge.exposeInMainWorld('dishApi', {

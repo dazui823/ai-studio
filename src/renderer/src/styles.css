@@ -3726,6 +3726,27 @@ textarea::placeholder {
   font-size: 12px;
   color: var(--text-body);
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.qt-tag:hover {
+  border-color: var(--primary);
+}
+
+/* 钉住的供货商：以后取价就用他家 */
+.qt-tag-pin {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.qt-pin-mark {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--primary);
+  font-weight: 700;
 }
 
 .qt-tag-low {

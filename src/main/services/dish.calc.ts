@@ -8,8 +8,8 @@
  *  - 主料：净料用量 × 报价表最近一次进价，唯一要精确算的部分
  *  - 辅料 / 调料 / 燃料：按品类粗算固定金额，单菜可手改
  *
- * 取价口径（嘴哥定的）：同「品名 + 单位」取最近一次报价；
- * 同一天多家都报了取最低的——因为你会去便宜那家买。
+ * 取价口径：同「品名 + 单位」优先取钉住那家的最近一次报价；
+ * 没钉才在全部报价里挑最新的，同一天多家都报了取最低的。
  */
 
 /** 菜品分类，顺序就是表格里的排序 */
@@ -97,24 +97,37 @@ export function priceKey(name: string, unit: string): string {
   return `${name}|${unit}`
 }
 
-/** 报价表压成「品名|单位 → 该用的那条」，供所有菜共用 */
-export function latestPriceMap(quotes: QuoteLite[]): Map<string, QuoteLite> {
-  const map = new Map<string, QuoteLite>()
+/**
+ * 报价表压成「品名|单位 → 该用的那条」，供所有菜共用。
+ *
+ * 取价顺序：
+ *  1. 这个品项钉了供货商，就只在那家的报价里挑最新的（店里固定几家进货，这才是真实进价）
+ *  2. 没钉、或者钉的那家一条报价都没有，退回全部报价里挑：日期最新，同一天取最低
+ */
+export function latestPriceMap(
+  quotes: QuoteLite[],
+  pinned?: Record<string, string>
+): Map<string, QuoteLite> {
+  const groups = new Map<string, QuoteLite[]>()
   for (const q of quotes) {
     if (!q || typeof q.name !== 'string' || !q.name) continue
     const key = priceKey(q.name, q.unit || '')
-    const prev = map.get(key)
-    if (!prev) {
-      map.set(key, q)
-      continue
+    const arr = groups.get(key)
+    if (arr) arr.push(q)
+    else groups.set(key, [q])
+  }
+
+  const map = new Map<string, QuoteLite>()
+  for (const [key, list] of groups) {
+    const want = pinned?.[key]
+    const mine = want ? list.filter((q) => q.supplier === want) : []
+    const pool = mine.length > 0 ? mine : list
+    let best = pool[0]
+    for (const q of pool) {
+      if (q.date > best.date) best = q
+      else if (q.date === best.date && q.price < best.price) best = q
     }
-    if (q.date > prev.date) {
-      map.set(key, q)
-      continue
-    }
-    if (q.date === prev.date && q.price < prev.price) {
-      map.set(key, q)
-    }
+    map.set(key, best)
   }
   return map
 }

@@ -184,6 +184,7 @@ declare global {
       save: (input: QuoteInput) => Promise<QuoteData>
       remove: (id: string) => Promise<QuoteData>
       reset: () => Promise<QuoteData>
+      pin: (name: string, unit: string, supplier: string) => Promise<QuoteData>
     }
     dishApi: {
       get: () => Promise<DishData>

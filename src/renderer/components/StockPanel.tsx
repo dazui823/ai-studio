@@ -63,6 +63,7 @@ function SafetyCell({
 export default function StockPanel() {
   const [data, setData] = useState<StockViewPayload | null>(null)
   const [quotes, setQuotes] = useState<QuoteRecord[]>([])
+  const [pinned, setPinned] = useState<Record<string, string>>({})
   const [kw, setKw] = useState('')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -79,10 +80,13 @@ export default function StockPanel() {
       setData(d)
       setDraftDate(d.today)
     })
-    void window.quoteApi.get().then((d) => setQuotes(d.items))
+    void window.quoteApi.get().then((d) => {
+      setQuotes(d.items)
+      setPinned(d.pinned ?? {})
+    })
   }, [])
 
-  const priceMap = useMemo(() => latestPriceMap(quotes), [quotes])
+  const priceMap = useMemo(() => latestPriceMap(quotes, pinned), [quotes, pinned])
 
   const rows = data?.view.rows ?? []
 

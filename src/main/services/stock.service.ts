@@ -252,7 +252,7 @@ export async function getStockView(): Promise<StockViewPayload> {
   const data = await readRaw()
   const quote = await readQuote()
   const ledger = await readLedger()
-  const priceMap = latestPriceMap(quote.items)
+  const priceMap = latestPriceMap(quote.items, quote.pinned)
 
   const todayStr = today()
   return {
