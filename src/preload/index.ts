@@ -238,7 +238,42 @@ contextBridge.exposeInMainWorld('workbookApi', {
     sheets?: number
     rows?: number
     error?: string
-  }>
+  }>,
+  previewImport: () =>
+    ipcRenderer.invoke('workbook:import:preview') as Promise<{
+      ok: boolean
+      canceled?: boolean
+      file?: string
+      plans: {
+        sheet: string
+        target: string
+        add: number
+        update: number
+        skip: number
+        warnings: string[]
+      }[]
+      totalAdd: number
+      totalUpdate: number
+      warnings: string[]
+      error?: string
+    }>,
+  runImport: (file: string) =>
+    ipcRenderer.invoke('workbook:import:run', file) as Promise<{
+      ok: boolean
+      file?: string
+      plans: {
+        sheet: string
+        target: string
+        add: number
+        update: number
+        skip: number
+        warnings: string[]
+      }[]
+      totalAdd: number
+      totalUpdate: number
+      warnings: string[]
+      error?: string
+    }>
 })
 
 contextBridge.exposeInMainWorld('expenseApi', {

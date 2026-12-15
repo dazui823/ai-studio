@@ -144,13 +144,8 @@ export async function readQuote(): Promise<QuoteData> {
   }
   try {
     const raw = await fs.readFile(file, 'utf-8')
-    const data = normalize(JSON.parse(raw) as Partial<QuoteData>)
-    if (data.items.length === 0) {
-      const fresh = seedData()
-      await fs.writeFile(file, JSON.stringify(fresh, null, 2), 'utf-8')
-      return fresh
-    }
-    return data
+    // 文件在但 items 是空数组＝用户自己清过，别再拿示例数据糊上去
+    return normalize(JSON.parse(raw) as Partial<QuoteData>)
   } catch {
     return seedData()
   }

@@ -55,6 +55,10 @@ export default function LedgerPanel() {
   const [error, setError] = useState('')
   const [outMsg, setOutMsg] = useState('')
   const [exporting, setExporting] = useState(false)
+  const [wbBusy, setWbBusy] = useState(false)
+  const [wbPv, setWbPv] = useState<Awaited<
+    ReturnType<typeof window.workbookApi.previewImport>
+  > | null>(null)
 
   /** 导入方向：预览弹窗 */
   const [importPv, setImportPv] = useState<ImportPreview | null>(null)
@@ -94,6 +98,48 @@ export default function LedgerPanel() {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setExporting(false)
+    }
+  }
+
+  /* ---------------- 整本工作簿：先看清楚再写 ---------------- */
+
+  const handleWbPreview = async () => {
+    setWbBusy(true)
+    setError('')
+    setOutMsg('')
+    setWbPv(null)
+    try {
+      const r = await window.workbookApi.previewImport()
+      if (r.canceled) return
+      if (!r.ok) {
+        setError(r.error || '读不了这个文件')
+        return
+      }
+      setWbPv(r)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setWbBusy(false)
+    }
+  }
+
+  const handleWbCommit = async () => {
+    if (!wbPv?.file) return
+    setWbBusy(true)
+    setError('')
+    try {
+      const r = await window.workbookApi.runImport(wbPv.file)
+      if (!r.ok) {
+        setError(r.error || '导入失败')
+        return
+      }
+      setWbPv(null)
+      setOutMsg(`已导入 ${r.totalAdd} 条，改动的文件都留了 .bak-import 备份`)
+      await refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setWbBusy(false)
     }
   }
 
@@ -262,16 +308,75 @@ export default function LedgerPanel() {
 
       <div className="ledger-export">
         <div>
-          <div className="ledger-export-title">整本导出（12 张表）</div>
+          <div className="ledger-export-title">整本工作簿（12 张表）</div>
           <div className="ledger-export-hint">
             收入日报 · 支出明细 · 上月余欠 · 报价 · 库存品档 · 盘点单 · 菜品 · 菜品用料 · 销售日报 · 员工与工资 · 贷款 · 供货商汇总。
-            每张表首行冻结，填完存哪你定。
+            每张表首行冻结。导出去改完，用「导入整本」导回来，先看清要写多少条再动手。
           </div>
         </div>
-        <button className="btn btn-primary" disabled={exporting} onClick={() => void handleExport()}>
-          {exporting ? '生成中…' : '导出整本 Excel'}
-        </button>
+        <div className="ledger-export-btns">
+          <button className="btn btn-primary" disabled={exporting} onClick={() => void handleExport()}>
+            {exporting ? '生成中…' : '导出整本 Excel'}
+          </button>
+          <button className="btn btn-ghost" disabled={wbBusy} onClick={() => void handleWbPreview()}>
+            {wbBusy ? '读取中…' : '← 导入整本 Excel'}
+          </button>
+        </div>
       </div>
+
+      {wbPv && (
+        <div className="wb-pv">
+          <div className="wb-pv-head">
+            <strong>{wbPv.file}</strong>
+            <span>
+              共 {wbPv.plans.length} 张表、{wbPv.totalAdd} 条要写
+            </span>
+          </div>
+          <table className="wb-pv-table">
+            <thead>
+              <tr>
+                <th>sheet</th>
+                <th>写到哪</th>
+                <th>条数</th>
+                <th>跳过</th>
+              </tr>
+            </thead>
+            <tbody>
+              {wbPv.plans.map((p) => (
+                <tr key={p.sheet}>
+                  <td>{p.sheet}</td>
+                  <td>{p.target}</td>
+                  <td>{p.add}</td>
+                  <td>{p.skip || ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {wbPv.plans.some((p) => p.warnings.length > 0) && (
+            <ul className="ledger-warn-list">
+              {wbPv.plans.flatMap((p) =>
+                p.warnings.map((w, i) => <li key={`${p.sheet}-${i}`}>{w}</li>)
+              )}
+            </ul>
+          )}
+          {wbPv.warnings.length > 0 && (
+            <ul className="ledger-warn-list">
+              {wbPv.warnings.map((w, i) => (
+                <li key={`g-${i}`}>{w}</li>
+              ))}
+            </ul>
+          )}
+          <div className="wb-pv-actions">
+            <button className="btn btn-primary" disabled={wbBusy} onClick={() => void handleWbCommit()}>
+              {wbBusy ? '写入中…' : `确认导入 ${wbPv.totalAdd} 条`}
+            </button>
+            <button className="btn btn-ghost" disabled={wbBusy} onClick={() => setWbPv(null)}>
+              取消
+            </button>
+            <span className="wb-pv-note">写之前会把这些 json 各留一份 .bak-import 备份</span>
+          </div>
+        </div>
+      )}
 
       <div className="ledger-import-grid">
         {(['income', 'expense', 'quotes'] as ImportKind[]).map((kind) => (

@@ -221,14 +221,8 @@ export async function readSalary(): Promise<SalaryData> {
   try {
     const raw = await fs.readFile(file, 'utf-8')
     const parsed = JSON.parse(raw) as Partial<SalaryData>
-    const data = normalize(parsed)
-    // 文件是空的（从没存过人）也补种子，不然页面一片空白
-    if (data.employees.length === 0) {
-      const fresh = seedData()
-      await fs.writeFile(file, JSON.stringify(fresh, null, 2), 'utf-8')
-      return fresh
-    }
-    return data
+    // 文件在但一个人都没有＝用户自己清过，别再拿示例数据糊上去
+    return normalize(parsed)
   } catch {
     // 解析不了就当没有，别让整页崩在这里
     return seedData()

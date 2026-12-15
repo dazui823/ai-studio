@@ -148,6 +148,39 @@ declare global {
         rows?: number
         error?: string
       }>
+      previewImport: () => Promise<{
+        ok: boolean
+        canceled?: boolean
+        file?: string
+        plans: {
+          sheet: string
+          target: string
+          add: number
+          update: number
+          skip: number
+          warnings: string[]
+        }[]
+        totalAdd: number
+        totalUpdate: number
+        warnings: string[]
+        error?: string
+      }>
+      runImport: (file: string) => Promise<{
+        ok: boolean
+        file?: string
+        plans: {
+          sheet: string
+          target: string
+          add: number
+          update: number
+          skip: number
+          warnings: string[]
+        }[]
+        totalAdd: number
+        totalUpdate: number
+        warnings: string[]
+        error?: string
+      }>
     }
     ledgerApi: {
       get: () => Promise<LedgerData>

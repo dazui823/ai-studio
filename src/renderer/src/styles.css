@@ -1697,6 +1697,73 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
+.ledger-export-btns {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+/* ---------- 整本导入预览 ---------- */
+.wb-pv {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.wb-pv-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.wb-pv-head strong {
+  color: var(--text-strong);
+}
+
+.wb-pv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.wb-pv-table th,
+.wb-pv-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+}
+
+.wb-pv-table th {
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+}
+
+.wb-pv-table td:nth-child(3),
+.wb-pv-table td:nth-child(4),
+.wb-pv-table th:nth-child(3),
+.wb-pv-table th:nth-child(4) {
+  text-align: right;
+  width: 70px;
+}
+
+.wb-pv-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.wb-pv-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .ledger-import-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -117,13 +117,27 @@ export async function exportWorkbook(): Promise<ExportResult> {
         { header: '招待', width: 11 },
         { header: '其他费用', width: 11 },
         { header: '优惠抹零', width: 11 },
-        { header: '进账', width: 11 },
-        { header: '出账', width: 11 },
-        { header: '余额', width: 12 },
-        { header: '来源', width: 10 }
+        { header: '进账-微信', width: 11 },
+        { header: '进账-支付宝', width: 12 },
+        { header: '进账-现金', width: 11 },
+        { header: '出账-微信', width: 11 },
+        { header: '出账-支付宝', width: 12 },
+        { header: '出账-现金', width: 11 },
+        { header: '余额-微信', width: 11 },
+        { header: '余额-支付宝', width: 12 },
+        { header: '余额-现金', width: 11 },
+        { header: '来源', width: 10 },
+        { header: '备注', width: 20 }
       ])
       const list = [...ledger.sales].sort((a, b) => str(a.date).localeCompare(str(b.date)))
+      const m3 = (v: unknown): [number, number, number] => {
+        const o = (v ?? {}) as Row
+        return [num(o.wechat), num(o.alipay), num(o.cash)]
+      }
       for (const s of list) {
+        const inn = m3(s.inflow)
+        const out = m3(s.outflow)
+        const bal = m3(s.balance)
         ws.addRow([
           str(s.date),
           num(s.dining),
@@ -132,14 +146,14 @@ export async function exportWorkbook(): Promise<ExportResult> {
           num(s.hospitality),
           num(s.feeOther),
           num(s.discount),
-          num(s.inflow),
-          num(s.outflow),
-          num(s.balance),
-          str(s.source)
+          ...inn,
+          ...out,
+          ...bal,
+          str(s.source),
+          str(s.note)
         ])
       }
-      moneyCell(ws, list.length, 2)
-      for (const c of [3, 4, 5, 6, 7, 8, 9, 10]) moneyCell(ws, list.length, c)
+      for (let c = 2; c <= 16; c++) moneyCell(ws, list.length, c)
       totalRows += list.length
     }
 
@@ -149,16 +163,29 @@ export async function exportWorkbook(): Promise<ExportResult> {
         { header: '日期', width: 12 },
         { header: '类型', width: 10 },
         { header: '供货商', width: 18 },
+        { header: '商品', width: 16 },
+        { header: '小类', width: 14 },
         { header: '金额', width: 12 },
         { header: '结算', width: 12 },
+        { header: '备注', width: 20 },
         { header: '来源', width: 10 }
       ])
       const list = [...ledger.purchases].sort((a, b) => str(a.date).localeCompare(str(b.date)))
       for (const p of list) {
-        ws.addRow([str(p.date), str(p.kind), str(p.supplier), num(p.amount), num(p.settle), str(p.source)])
+        ws.addRow([
+          str(p.date),
+          str(p.kind),
+          str(p.supplier),
+          str(p.product),
+          str(p.subKind),
+          num(p.amount),
+          num(p.settle),
+          str(p.note),
+          str(p.source)
+        ])
       }
-      moneyCell(ws, list.length, 4)
-      moneyCell(ws, list.length, 5)
+      moneyCell(ws, list.length, 6)
+      moneyCell(ws, list.length, 7)
       totalRows += list.length
     }
 
@@ -397,27 +424,18 @@ export async function exportWorkbook(): Promise<ExportResult> {
     // ---------- 11. 贷款 ----------
     {
       const ws = sheetOf(wb, '贷款', [
-        { header: '机构', width: 18 },
-        { header: '本金', width: 12 },
-        { header: '年利率%', width: 11 },
-        { header: '起始日', width: 12 },
-        { header: '期限(月)', width: 11 },
-        { header: '还款方式', width: 14 },
-        { header: '备注', width: 22 }
+        { header: '日期', width: 12 },
+        { header: '类型', width: 10 },
+        { header: '出借方/收款方', width: 20 },
+        { header: '金额', width: 12 },
+        { header: '备注', width: 24 }
       ])
-      for (const l of ledger.loans) {
-        ws.addRow([
-          str(l.inst ?? l.bank ?? l.name),
-          num(l.principal ?? l.amount),
-          num(l.rate),
-          str(l.start ?? l.startDate),
-          num(l.months ?? l.term),
-          str(l.method),
-          str(l.note)
-        ])
+      const list = [...ledger.loans].sort((a, b) => str(a.date).localeCompare(str(b.date)))
+      for (const l of list) {
+        ws.addRow([str(l.date), str(l.type), str(l.lender), num(l.amount), str(l.note)])
       }
-      moneyCell(ws, ledger.loans.length, 2)
-      totalRows += ledger.loans.length
+      moneyCell(ws, list.length, 4)
+      totalRows += list.length
     }
 
     // ---------- 12. 供货商汇总 ----------
