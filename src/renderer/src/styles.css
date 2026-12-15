@@ -2709,14 +2709,16 @@ textarea::placeholder {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  /* 撑满视口：上方统计卡和双榜高度不固定，只能用剩余空间给表格，横向滚动条才不会掉到屏幕外 */
-  height: calc(100vh - 100px);
-  min-height: 0;
+  /* 表格是主角，占首屏绝大块；排行榜挪到表格下面，页面按内容自然长高，由 .main-body 滚动 */
+  min-height: calc(100vh - 100px);
 }
 
 .pur-page > .ent-table-wrap {
-  flex: 1;
-  min-height: 180px;
+  /* 给死视口高度：横向滚动条始终落在首屏内看得见。
+     不用 flex:1，否则它会把下面的排行榜挤成一条缝。 */
+  flex: none;
+  height: calc(100vh - 300px);
+  min-height: 380px;
   max-height: none;
 }
 

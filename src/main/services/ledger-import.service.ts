@@ -254,7 +254,8 @@ function parseExpenseSheet(
   if (label3.includes('余欠')) {
     for (const s of suppliers) {
       const v = cellNum(row3.getCell(s.amountCol))
-      if (v === 0) continue
+      // 0 也建一条：表里写了 0 的也是真实一家（食厨、永刚、鹏达这类还没开始供货的），
+      // 跳过就永远进不了档案页，以后也没地方挂电话、账期。
       out.openings.push({
         id: `open-${month}-${kind}-${s.name}`,
         month,
@@ -533,8 +534,8 @@ function diffIncome(next: SalesDay[], cur: SalesDay[]): ImportDiff[] {
 }
 
 function diffExpense(
-  next: { purchases: PurchaseItem[] },
-  cur: PurchaseItem[]
+  next: { purchases: PurchaseItem[]; openings: OpeningBalance[] },
+  cur: { purchases: PurchaseItem[]; openings: OpeningBalance[] }
 ): { diffs: ImportDiff[]; onlyInApp: string[] } {
   const agg = (list: PurchaseItem[]): Map<string, { amount: number; settle: number }> => {
     const m = new Map<string, { amount: number; settle: number }>()
@@ -546,7 +547,7 @@ function diffExpense(
     }
     return m
   }
-  const a = agg(cur)
+  const a = agg(cur.purchases)
   const b = agg(next.purchases)
   const out: ImportDiff[] = []
   const onlyInApp: string[] = []
@@ -574,6 +575,27 @@ function diffExpense(
         kind: exists ? 'change' : 'add'
       })
     }
+  }
+  // 上月余欠单独比一遍：它是档案页的期初，这数不进预览，等于让人闭着眼按确认
+  const aggOpen = (list: OpeningBalance[]): Map<string, number> => {
+    const m = new Map<string, number>()
+    for (const o of list) m.set(o.supplier, (m.get(o.supplier) ?? 0) + (o.amount ?? 0))
+    return m
+  }
+  const oa = aggOpen(cur.openings)
+  const ob = aggOpen(next.openings)
+  for (const name of new Set<string>([...oa.keys(), ...ob.keys()])) {
+    const x = oa.get(name) ?? 0
+    const y = ob.get(name) ?? 0
+    if (Math.abs(x - y) <= 0.005) continue
+    out.push({
+      key: name,
+      label: name,
+      field: '上月余欠',
+      old: oa.has(name) ? n2(x) : '',
+      next: n2(y),
+      kind: oa.has(name) ? 'change' : 'add'
+    })
   }
   return { diffs: out, onlyInApp }
 }
@@ -612,7 +634,7 @@ async function previewImport(kind: ImportKind, filePath: string): Promise<Import
       report.openings = r.openings.length
       report.warnings.push(...r.warnings)
       patch = { purchases: r.purchases, openings: r.openings }
-      const ex = diffExpense(r, data.purchases)
+      const ex = diffExpense(r, data)
       diffs = ex.diffs
       if (ex.onlyInApp.length > 0) {
         report.warnings.push(

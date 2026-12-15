@@ -322,60 +322,6 @@ export default function PurchasePanel({
         )}
       </div>
 
-      <div className="rank-wrap">
-        <div className="rank-card">
-          <div className="rank-title">
-            本月{word}总额榜
-            <span>{amountRank.length} 个</span>
-          </div>
-          {amountRank.length === 0 && <div className="rank-empty">本月还没记{word}</div>}
-          <div
-            className="rank-grid"
-            style={{ gridTemplateRows: `repeat(${amountRows}, auto)` }}
-          >
-            {amountShown.map((s, i) => (
-              <div className="rank-row" key={s.name}>
-                <span className="rank-no">{i + 1}</span>
-                <span className="rank-name">{s.name}</span>
-                <div className="rank-bar">
-                  <i style={{ width: `${Math.max(2, (s.amount / amountMax) * 100)}%` }} />
-                </div>
-                <b className="rank-val">{money(s.amount)}</b>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rank-card">
-          <div className="rank-title">
-            本月结算总额榜
-            <span>{settleRank.length} 个</span>
-          </div>
-          {settleRank.length === 0 && <div className="rank-empty">本月还没结算</div>}
-          <div
-            className="rank-grid"
-            style={{ gridTemplateRows: `repeat(${settleRows}, auto)` }}
-          >
-            {settleShown.map((s, i) => (
-              <div className="rank-row" key={s.name}>
-                <span className="rank-no">{i + 1}</span>
-                <span className="rank-name">{s.name}</span>
-                <div className="rank-bar rank-bar-settle">
-                  <i style={{ width: `${Math.max(2, (s.settle / settleMax) * 100)}%` }} />
-                </div>
-                <b className="rank-val">{money(s.settle)}</b>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {(amountRank.length > 12 || settleRank.length > 12) && (
-        <button className="rank-more" onClick={() => setRankAll((v) => !v)}>
-          {rankAll ? '收起，只看前 12' : '看全部'}
-        </button>
-      )}
-
       <div className="ent-table-wrap">
         <div className="ent-stick-head">
           <table className="ent-table pur-table">
@@ -495,6 +441,60 @@ export default function PurchasePanel({
         当月{word} / 当月结算只显示在每个{nameLabel}的第一条上，其余行留空。
         备注点一下就能填，点别处自动保存。
       </div>
+
+      <div className="rank-wrap">
+        <div className="rank-card">
+          <div className="rank-title">
+            本月{word}总额榜
+            <span>{amountRank.length} 个</span>
+          </div>
+          {amountRank.length === 0 && <div className="rank-empty">本月还没记{word}</div>}
+          <div
+            className="rank-grid"
+            style={{ gridTemplateRows: `repeat(${amountRows}, auto)` }}
+          >
+            {amountShown.map((s, i) => (
+              <div className="rank-row" key={s.name}>
+                <span className="rank-no">{i + 1}</span>
+                <span className="rank-name">{s.name}</span>
+                <div className="rank-bar">
+                  <i style={{ width: `${Math.max(2, (s.amount / amountMax) * 100)}%` }} />
+                </div>
+                <b className="rank-val">{money(s.amount)}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rank-card">
+          <div className="rank-title">
+            本月结算总额榜
+            <span>{settleRank.length} 个</span>
+          </div>
+          {settleRank.length === 0 && <div className="rank-empty">本月还没结算</div>}
+          <div
+            className="rank-grid"
+            style={{ gridTemplateRows: `repeat(${settleRows}, auto)` }}
+          >
+            {settleShown.map((s, i) => (
+              <div className="rank-row" key={s.name}>
+                <span className="rank-no">{i + 1}</span>
+                <span className="rank-name">{s.name}</span>
+                <div className="rank-bar rank-bar-settle">
+                  <i style={{ width: `${Math.max(2, (s.settle / settleMax) * 100)}%` }} />
+                </div>
+                <b className="rank-val">{money(s.settle)}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {(amountRank.length > 12 || settleRank.length > 12) && (
+        <button className="rank-more" onClick={() => setRankAll((v) => !v)}>
+          {rankAll ? '收起，只看前 12' : '看全部'}
+        </button>
+      )}
 
       <PurchaseDialog
         open={dlgOpen}
