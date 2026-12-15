@@ -5738,15 +5738,15 @@ textarea::placeholder {
   padding: 2px 4px;
 }
 
-/* 档案表只有 6 列，别跟着大表撑到 1140 */
+/* 档案表 9 列，别跟着大表撑到 1140 */
 .ent-table.sl-arch {
-  min-width: 700px;
+  min-width: 940px;
 }
 
-/* 姓名列吃掉所有多余宽度（fixed 布局下不写宽度即为弹性列） */
+/* 姓名列不再吃掉多余宽度——腾出来的地方给「今年应发 / 已发 / 还欠」三列 */
 .sl-arch th.sl-c-name {
-  width: auto;
-  min-width: 116px;
+  width: 136px;
+  min-width: 136px;
 }
 
 .sl-c-mode {
@@ -5754,11 +5754,15 @@ textarea::placeholder {
 }
 
 .sl-c-money {
-  width: 104px;
+  width: 96px;
 }
 
 .sl-c-st {
   width: 86px;
+}
+
+.sl-c-amt {
+  width: 104px;
 }
 
 .sl-c-op {

@@ -439,19 +439,26 @@ export default function SalaryBook() {
                 <th className="sl-c-money">基本工资</th>
                 <th className="sl-c-money">日薪标准</th>
                 <th className="sl-c-st">状态</th>
+                <th className="sl-c-amt">今年应发</th>
+                <th className="sl-c-amt">已发</th>
+                <th className="sl-c-amt">还欠</th>
                 <th className="sl-c-op" />
               </tr>
             </thead>
             <tbody>
               {shown.length === 0 && !adding && (
                 <tr>
-                  <td colSpan={6} className="pur-empty">
+                  <td colSpan={9} className="pur-empty">
                     还没有人，点右上「＋ 加员工」。
                   </td>
                 </tr>
               )}
-              {shown.map((e) => (
-                <tr key={e.id}>
+              {shown.map((e) => {
+                const due = calcYear(e, params)
+                const paid = payByPerson.map.get(e.name) ?? 0
+                const owe = due === null ? null : due - paid
+                return (
+                  <tr key={e.id}>
                   <td>
                     <input
                       className="sl-in sl-in-name"
@@ -519,13 +526,21 @@ export default function SalaryBook() {
                       <option value="已离职">已离职</option>
                     </select>
                   </td>
+                  <td className="sl-num">{money(due)}</td>
+                  <td className="sl-num">
+                    {paid > 0 ? num(paid) : <span className="sl-dim">—</span>}
+                  </td>
+                  <td className={`sl-num${owe !== null && owe > 0 ? ' sl-owe-pos' : ''}`}>
+                    {money(owe)}
+                  </td>
                   <td className="sl-op">
                     <button className="sl-del" title="删掉这个人" onClick={() => void removeEmployee(e)}>
                       ×
                     </button>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
               {adding && (
                 <tr className="sl-new-row">
                   <td>
@@ -567,6 +582,9 @@ export default function SalaryBook() {
                     />
                   </td>
                   <td>在职</td>
+                  <td className="sl-num sl-dim">—</td>
+                  <td className="sl-num sl-dim">—</td>
+                  <td className="sl-num sl-dim">—</td>
                   <td className="sl-op">
                     <button className="sl-ok" onClick={() => void addEmployee()}>
                       存
