@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { guessQuoteCategory, normalizeQuoteCategory } from './quote.category'
 
 /**
@@ -146,7 +147,7 @@ export async function readQuote(): Promise<QuoteData> {
   const file = await dataPath()
   if (!existsSync(file)) {
     const fresh = seedData()
-    await fs.writeFile(file, JSON.stringify(fresh, null, 2), 'utf-8')
+    await writeJsonAtomic(file, fresh)
     return fresh
   }
   try {
@@ -171,7 +172,7 @@ async function writeQuote(data: QuoteData): Promise<QuoteData> {
   const file = await dataPath()
   const next: QuoteData = { ...data, updatedAt: Date.now() }
   await backup(file)
-  await fs.writeFile(file, JSON.stringify(next, null, 2), 'utf-8')
+  await writeJsonAtomic(file, next)
   return next
 }
 
@@ -267,6 +268,50 @@ export function resetQuote(): Promise<QuoteData> {
   return queued(async () => writeQuote(seedData()))
 }
 
+/**
+ * 报价弹窗草稿（3.1-M19 补）
+ *
+ * 填到一半关窗、切页面、断电，敲进去的东西还在。
+ * 存 db/quote-draft.json，跟报价台账完全分开——草稿永远不参与比价，也不进成本。
+ */
+export interface QuoteDraftState {
+  savedAt: string
+  name: string
+  category: string
+  unit: string
+  spec: string
+  supplier: string
+  price: string
+  date: string
+  freight: boolean
+  note: string
+}
+
+async function quoteDraftPath(): Promise<string> {
+  const dir = resolveDbDir()
+  await fs.mkdir(dir, { recursive: true })
+  return join(dir, 'quote-draft.json')
+}
+
+export async function saveQuoteDraft(d: QuoteDraftState): Promise<void> {
+  await writeJsonAtomic(await quoteDraftPath(), d)
+}
+
+export async function loadQuoteDraft(): Promise<QuoteDraftState | null> {
+  const file = await quoteDraftPath()
+  if (!existsSync(file)) return null
+  try {
+    return JSON.parse(await fs.readFile(file, 'utf-8')) as QuoteDraftState
+  } catch {
+    return null
+  }
+}
+
+export async function clearQuoteDraft(): Promise<void> {
+  const file = await quoteDraftPath()
+  if (existsSync(file)) await fs.unlink(file)
+}
+
 export function registerQuoteIpc(): void {
   ipcMain.handle('quote:get', async () => readQuote())
   ipcMain.handle('quote:save', async (_e, input: QuoteInput) => saveQuote(input))
@@ -275,4 +320,7 @@ export function registerQuoteIpc(): void {
   ipcMain.handle('quote:pin', async (_e, name: string, unit: string, supplier: string) =>
     pinSupplier(name, unit, supplier)
   )
+  ipcMain.handle('quote:draft:save', async (_e, d: QuoteDraftState) => saveQuoteDraft(d))
+  ipcMain.handle('quote:draft:load', async () => loadQuoteDraft())
+  ipcMain.handle('quote:draft:clear', async () => clearQuoteDraft())
 }

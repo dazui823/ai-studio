@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 
 /**
  * 界面偏好（3.1-M5 主题）
@@ -42,7 +43,7 @@ export async function readPrefs(): Promise<UiPrefs> {
 
 export async function saveTheme(theme: ThemeKey): Promise<UiPrefs> {
   const next: UiPrefs = { theme: THEME_KEYS.includes(theme) ? theme : 'default' }
-  await fs.writeFile(await prefsPath(), JSON.stringify(next, null, 2), 'utf-8')
+  await writeJsonAtomic(await prefsPath(), next)
   return next
 }
 

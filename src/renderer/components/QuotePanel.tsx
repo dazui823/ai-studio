@@ -191,6 +191,8 @@ export default function QuotePanel() {
   /** 弹窗顶上那行「40/50大虾 叶子 24斤/件 420」 */
   const [quick, setQuick] = useState('')
   const [quickMsg, setQuickMsg] = useState('')
+  /** 打开弹窗时有没有从草稿里恢复东西，有就提示一句 */
+  const [draftHint, setDraftHint] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   /** 品名|单位 → 固定从哪家进。取价先认这个，没钉才比价取最低 */
@@ -349,10 +351,72 @@ export default function QuotePanel() {
     [items]
   )
 
-  const openNew = (): void => {
+  // 边填边存草稿：停手 600ms 落一次盘，关窗、切页面都不会把敲的东西弄丢
+  useEffect(() => {
+    if (!draft || draft.id) return
+    const hasContent = !!(
+      draft.name.trim() ||
+      draft.price.trim() ||
+      draft.spec.trim() ||
+      draft.supplier.trim()
+    )
+    if (!hasContent) return
+    const t = setTimeout(() => {
+      void window.quoteApi
+        .saveDraft({
+          savedAt: new Date().toISOString(),
+          name: draft.name,
+          category: draft.category,
+          unit: draft.unit,
+          spec: draft.spec,
+          supplier: draft.supplier,
+          price: draft.price,
+          date: draft.date,
+          freight: draft.freight,
+          note: draft.note
+        })
+        .catch(() => {})
+    }, 600)
+    return () => clearTimeout(t)
+  }, [draft])
+
+  const openNew = async (): Promise<void> => {
     setError('')
     setQuick('')
     setQuickMsg('')
+    setDraftHint('')
+    // 上次填到一半没存，直接接着填，别让人重敲一遍
+    const saved = await window.quoteApi.loadDraft().catch(() => null)
+    if (saved && (saved.name.trim() || saved.price.trim())) {
+      setDraft({
+        name: saved.name,
+        category: saved.category,
+        unit: saved.unit,
+        spec: saved.spec,
+        supplier: saved.supplier,
+        price: saved.price,
+        date: saved.date || todayStr(),
+        freight: saved.freight,
+        note: saved.note,
+        packSplit: true
+      })
+      // savedAt 是 ISO 的 UTC 串，直接截出来会差 8 小时，得按本地时间重排
+      let at = ''
+      const when = new Date(saved.savedAt)
+      if (saved.savedAt && !Number.isNaN(when.getTime())) {
+        const p2 = (n: number): string => String(n).padStart(2, '0')
+        at = `${p2(when.getMonth() + 1)}-${p2(when.getDate())} ${p2(when.getHours())}:${p2(when.getMinutes())}`
+      }
+      setDraftHint(at ? `上次填到一半（${at}），已经帮你填回去了` : '上次填到一半，已经帮你填回去了')
+      return
+    }
+    setDraft(blankDraft())
+  }
+
+  /** 清掉草稿重来 */
+  const dropDraft = async (): Promise<void> => {
+    await window.quoteApi.clearDraft().catch(() => {})
+    setDraftHint('')
     setDraft(blankDraft())
   }
 
@@ -474,6 +538,9 @@ export default function QuotePanel() {
         note: draft.note
       })
       setItems(next.items)
+      // 存进去了草稿就没用了，留着下次打开反而会把它当没填完的东西填回来
+      if (!draft.id) void window.quoteApi.clearDraft().catch(() => {})
+      setDraftHint('')
       setDraft(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -539,7 +606,7 @@ export default function QuotePanel() {
             value={kw}
             onChange={(e) => setKw(e.target.value)}
           />
-          <button className="btn btn-primary" onClick={openNew}>
+          <button className="btn btn-primary" onClick={() => void openNew()}>
             ＋ 记一笔报价
           </button>
         </div>
@@ -744,6 +811,14 @@ export default function QuotePanel() {
         <div className="ent-mask" onClick={() => !busy && setDraft(null)}>
           <div className="ent-dialog" onClick={(e) => e.stopPropagation()}>
             <h3>{draft.id ? '改这笔报价' : '记一笔报价'}</h3>
+            {draftHint && (
+              <div className="qt-draft-tip">
+                <span>{draftHint}</span>
+                <button type="button" onClick={() => void dropDraft()}>
+                  清空重来
+                </button>
+              </div>
+            )}
             {!draft.id && (
               <div className="qt-quick">
                 <input

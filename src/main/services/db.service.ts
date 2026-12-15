@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { logInfo } from './logger.service'
 
 export interface ProjectRecord {
@@ -84,7 +85,7 @@ async function pruneByProject(fileName: string, idSet: Set<string>): Promise<num
   const kept = all.filter((r) => !r.projectId || !idSet.has(r.projectId))
   const removed = all.length - kept.length
   if (removed > 0) {
-    await fs.writeFile(file, JSON.stringify(kept, null, 2), 'utf-8')
+    await writeJsonAtomic(file, kept)
   }
   return removed
 }
@@ -137,7 +138,7 @@ async function readWorkspace(): Promise<WorkspaceState> {
 
 async function writeWorkspace(state: WorkspaceState): Promise<void> {
   const dbDir = await ensureDbDir()
-  await fs.writeFile(join(dbDir, 'workspace.json'), JSON.stringify(state, null, 2), 'utf-8')
+  await writeJsonAtomic(join(dbDir, 'workspace.json'), state)
 }
 
 export async function setActiveProject(id: string | null): Promise<void> {

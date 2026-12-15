@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readConfig } from './config.service'
 import { resolveDbDir, resolveMediaDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 
 export interface ImageRecord {
   id: string
@@ -66,7 +67,7 @@ export async function listAllImages(): Promise<ImageRecord[]> {
 async function writeRecords(records: ImageRecord[]): Promise<void> {
   const dbDir = await resolveDbDir()
   await fs.mkdir(dbDir, { recursive: true })
-  await fs.writeFile(join(dbDir, 'images.json'), JSON.stringify(records, null, 2), 'utf-8')
+  await writeJsonAtomic(join(dbDir, 'images.json'), records)
 }
 
 interface UpstreamBody {

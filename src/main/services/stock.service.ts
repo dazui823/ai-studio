@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { readQuote } from './quote.service'
 import { readLedger } from './ledger.service'
 import { latestPriceMap } from './dish.calc'
@@ -208,7 +209,7 @@ async function readRaw(): Promise<StockData> {
   const file = await dataPath()
   if (!existsSync(file)) {
     const fresh = await seedData()
-    await fs.writeFile(file, JSON.stringify(fresh, null, 2), 'utf-8')
+    await writeJsonAtomic(file, fresh)
     return fresh
   }
   try {
@@ -232,7 +233,7 @@ async function writeRaw(data: StockData): Promise<StockData> {
   const file = await dataPath()
   const next: StockData = { ...data, updatedAt: Date.now() }
   await backup(file)
-  await fs.writeFile(file, JSON.stringify(next, null, 2), 'utf-8')
+  await writeJsonAtomic(file, next)
   return next
 }
 

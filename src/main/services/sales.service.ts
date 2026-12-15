@@ -3,6 +3,7 @@ import { promises as fs, existsSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import * as XLSXNS from 'xlsx'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { readLedger } from './ledger.service'
 import { parseSummary, round2, type SalesLine } from './sales.calc'
 
@@ -129,7 +130,7 @@ async function writeRaw(data: SalesData): Promise<SalesData> {
   const file = await dataPath()
   const next: SalesData = { ...data, updatedAt: Date.now() }
   await backup(file)
-  await fs.writeFile(file, JSON.stringify(next, null, 2), 'utf-8')
+  await writeJsonAtomic(file, next)
   return next
 }
 

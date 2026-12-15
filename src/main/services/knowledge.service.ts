@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import mammoth from 'mammoth'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { logInfo } from './logger.service'
 import { extractPdfText } from './ocr.service'
 
@@ -125,7 +126,7 @@ async function readStore(): Promise<KbStore> {
 
 async function writeStore(store: KbStore): Promise<void> {
   const dir = await ensureKbDir()
-  await fs.writeFile(join(dir, 'store.json'), JSON.stringify(store, null, 2), 'utf-8')
+  await writeJsonAtomic(join(dir, 'store.json'), store)
 }
 
 /** 统一换行、收敛多余空行。 */

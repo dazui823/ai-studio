@@ -3,6 +3,7 @@ import { promises as fs, rmSync } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { logInfo, reportError } from './logger.service'
 
 /**
@@ -27,7 +28,7 @@ export async function markRunning(): Promise<void> {
   if (!enabled()) return
   try {
     await fs.mkdir(resolveDbDir(), { recursive: true })
-    await fs.writeFile(flagFile(), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf-8')
+    await writeJsonAtomic(flagFile(), { pid: process.pid, at: Date.now() })
   } catch {
     // 标记失败不影响启动
   }

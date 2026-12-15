@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join, extname } from 'node:path'
 import { resolveDbDir, resolveMediaDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { logInfo } from './logger.service'
 import { removeRecordById } from './record.service'
 
@@ -69,7 +70,7 @@ async function readJson<T>(name: string, fallback: T): Promise<T> {
 async function writeJson(name: string, data: unknown): Promise<void> {
   const dir = resolveDbDir()
   await fs.mkdir(dir, { recursive: true })
-  await fs.writeFile(join(dir, name), JSON.stringify(data, null, 2), 'utf-8')
+  await writeJsonAtomic(join(dir, name), data)
 }
 
 function pad2(n: number): string {

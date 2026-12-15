@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 
 export interface FloatBallPos {
   x: number | null
@@ -67,7 +68,7 @@ export async function writeConfig(patch: Partial<AppConfig>): Promise<AppConfig>
   const next = { ...current, ...patch }
   const dbDir = await ensureDbDir()
   const stored = { ...next, apiKey: await encryptKey(next.apiKey) }
-  await fs.writeFile(join(dbDir, 'config.json'), JSON.stringify(stored, null, 2), 'utf-8')
+  await writeJsonAtomic(join(dbDir, 'config.json'), stored)
   return next
 }
 

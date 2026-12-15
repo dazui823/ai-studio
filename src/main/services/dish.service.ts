@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { ruleOf } from './dish.calc'
 
 /**
@@ -170,7 +171,7 @@ export async function readDish(): Promise<DishData> {
   const file = await dataPath()
   if (!existsSync(file)) {
     const fresh = seedData()
-    await fs.writeFile(file, JSON.stringify(fresh, null, 2), 'utf-8')
+    await writeJsonAtomic(file, fresh)
     return fresh
   }
   try {
@@ -195,7 +196,7 @@ async function writeDish(data: DishData): Promise<DishData> {
   const file = await dataPath()
   const next: DishData = { ...data, updatedAt: Date.now() }
   await backup(file)
-  await fs.writeFile(file, JSON.stringify(next, null, 2), 'utf-8')
+  await writeJsonAtomic(file, next)
   return next
 }
 

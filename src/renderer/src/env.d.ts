@@ -38,7 +38,7 @@ import type {
   ExpensePreview
 } from '../../main/services/expense-writeback.service'
 import type { EmployeeInput, SalaryData } from '../../main/services/salary.service'
-import type { QuoteData, QuoteInput } from '../../main/services/quote.service'
+import type { QuoteData, QuoteDraftState, QuoteInput } from '../../main/services/quote.service'
 import type { ComboData, ComboInput } from '../../main/services/combo.service'
 import type { DishData, DishInput } from '../../main/services/dish.service'
 import type { StockViewPayload, StockCountInput } from '../../main/services/stock.service'
@@ -256,6 +256,9 @@ declare global {
       remove: (id: string) => Promise<QuoteData>
       reset: () => Promise<QuoteData>
       pin: (name: string, unit: string, supplier: string) => Promise<QuoteData>
+      saveDraft: (d: QuoteDraftState) => Promise<void>
+      loadDraft: () => Promise<QuoteDraftState | null>
+      clearDraft: () => Promise<void>
     }
     dishApi: {
       get: () => Promise<DishData>

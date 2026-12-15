@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { resolveDbDir, resolveMediaDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { logInfo } from './logger.service'
 import { trimVideo, remuxWebm, concatVideos } from './video.service'
 
@@ -50,7 +51,7 @@ async function readRecords(): Promise<RecordItem[]> {
 async function writeRecords(items: RecordItem[]): Promise<void> {
   const dbDir = resolveDbDir()
   await fs.mkdir(dbDir, { recursive: true })
-  await fs.writeFile(join(dbDir, 'records.json'), JSON.stringify(items, null, 2), 'utf-8')
+  await writeJsonAtomic(join(dbDir, 'records.json'), items)
 }
 
 /** 按 id 取一条录制记录，找不到返回 null。 */

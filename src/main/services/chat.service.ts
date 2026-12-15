@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { readConfig } from './config.service'
 import { resolveDbDir, resolveMediaDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { searchKnowledge } from './knowledge.service'
 
 /** 本轮回答引用的知识库出处，编号与提示词里的【n】一一对应。 */
@@ -192,7 +193,7 @@ async function appendChatRecord(record: ChatRecord): Promise<void> {
     all.push(record)
     const dbDir = await resolveDbDir()
     await fs.mkdir(dbDir, { recursive: true })
-    await fs.writeFile(join(dbDir, 'chat.json'), JSON.stringify(all, null, 2), 'utf-8')
+    await writeJsonAtomic(join(dbDir, 'chat.json'), all)
   } catch {
     // 落盘失败不阻断对话
   }
@@ -510,7 +511,7 @@ function handleCancel(_e: IpcMainInvokeEvent, projectId: string) {
 async function writeAllChatRecords(all: ChatRecord[]): Promise<void> {
   const dbDir = await resolveDbDir()
   await fs.mkdir(dbDir, { recursive: true })
-  await fs.writeFile(join(dbDir, 'chat.json'), JSON.stringify(all, null, 2), 'utf-8')
+  await writeJsonAtomic(join(dbDir, 'chat.json'), all)
 }
 
 /** 删除一条消息记录。删完清空该项目的内存上下文，下次从磁盘重建。 */

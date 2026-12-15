@@ -4,6 +4,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { getActiveProjectFolder } from './db.service'
 import { logInfo, reportError } from './logger.service'
 import { CATEGORY_RULES } from './dish.calc'
@@ -280,7 +281,7 @@ async function readJson<T>(name: string, fallback: T): Promise<T> {
 }
 
 async function writeJson(name: string, data: unknown): Promise<void> {
-  await fs.writeFile(join(resolveDbDir(), name), JSON.stringify(data, null, 2), 'utf-8')
+  await writeJsonAtomic(join(resolveDbDir(), name), data)
 }
 
 /** 动手前把要改的文件各留一份 .bak-时间戳 */

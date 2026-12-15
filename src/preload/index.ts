@@ -39,7 +39,7 @@ import type {
 } from '../main/services/ledger-writeback.service'
 import type { EmployeeInput, SalaryData } from '../main/services/salary.service'
 import type { SalaryParams } from '../main/services/salary.calc'
-import type { QuoteData, QuoteInput } from '../main/services/quote.service'
+import type { QuoteData, QuoteDraftState, QuoteInput } from '../main/services/quote.service'
 import type { ComboData, ComboInput } from '../main/services/combo.service'
 import type { DishData, DishInput } from '../main/services/dish.service'
 import type { StockViewPayload, StockCountInput } from '../main/services/stock.service'
@@ -336,7 +336,11 @@ contextBridge.exposeInMainWorld('quoteApi', {
   remove: (id: string) => ipcRenderer.invoke('quote:delete', id) as Promise<QuoteData>,
   reset: () => ipcRenderer.invoke('quote:reset') as Promise<QuoteData>,
   pin: (name: string, unit: string, supplier: string) =>
-    ipcRenderer.invoke('quote:pin', name, unit, supplier) as Promise<QuoteData>
+    ipcRenderer.invoke('quote:pin', name, unit, supplier) as Promise<QuoteData>,
+  saveDraft: (d: QuoteDraftState) =>
+    ipcRenderer.invoke('quote:draft:save', d) as Promise<void>,
+  loadDraft: () => ipcRenderer.invoke('quote:draft:load') as Promise<QuoteDraftState | null>,
+  clearDraft: () => ipcRenderer.invoke('quote:draft:clear') as Promise<void>
 })
 
 contextBridge.exposeInMainWorld('comboApi', {

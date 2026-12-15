@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { COMBO_KINDS, COMBO_GROUPS } from './combo.const'
 
 export { COMBO_KINDS, COMBO_GROUPS }
@@ -235,7 +236,7 @@ export async function readCombo(): Promise<ComboData> {
   const file = await dataPath()
   if (!existsSync(file)) {
     const fresh = seedData()
-    await fs.writeFile(file, JSON.stringify(fresh, null, 2), 'utf-8')
+    await writeJsonAtomic(file, fresh)
     return fresh
   }
   try {
@@ -260,7 +261,7 @@ async function writeCombo(data: ComboData): Promise<ComboData> {
   const file = await dataPath()
   const next: ComboData = { ...data, updatedAt: Date.now() }
   await backup(file)
-  await fs.writeFile(file, JSON.stringify(next, null, 2), 'utf-8')
+  await writeJsonAtomic(file, next)
   return next
 }
 

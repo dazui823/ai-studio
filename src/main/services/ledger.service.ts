@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { logInfo } from './logger.service'
 
 /**
@@ -167,7 +168,7 @@ export async function readLedger(): Promise<LedgerData> {
 
 export async function writeLedger(data: LedgerData): Promise<void> {
   const file = await ledgerPath()
-  await fs.writeFile(file, JSON.stringify(data, null, 2), 'utf-8')
+  await writeJsonAtomic(file, data)
 }
 
 /**
@@ -189,7 +190,7 @@ async function draftPath(): Promise<string> {
 
 export async function saveEntryDraft(draft: EntryDraft): Promise<void> {
   const file = await draftPath()
-  await fs.writeFile(file, JSON.stringify(draft), 'utf-8')
+  await writeJsonAtomic(file, draft)
 }
 
 export async function loadEntryDraft(): Promise<EntryDraft | null> {

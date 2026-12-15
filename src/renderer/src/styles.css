@@ -4373,6 +4373,40 @@ textarea::placeholder {
   color: var(--text-muted);
 }
 
+/* 从草稿恢复出来的那行提示 */
+.qt-draft-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -2px 0 10px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: #f3f6ee;
+  border: 1px solid #dfe6d4;
+  font-size: 12px;
+  color: #5c6b45;
+}
+
+.qt-draft-tip span {
+  flex: 1;
+  min-width: 0;
+}
+
+.qt-draft-tip button {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid #c8d3b6;
+  border-radius: 5px;
+  background: #fff;
+  font-size: 12px;
+  color: #5c6b45;
+  cursor: pointer;
+}
+
+.qt-draft-tip button:hover {
+  background: #e9eedd;
+}
+
 .qt-field {
   display: flex;
   flex-direction: column;

@@ -4,6 +4,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { writeJsonAtomic } from './fs-safe'
 import { logInfo, reportError } from './logger.service'
 import { readLedger, type SalesDay } from './ledger.service'
 import { getActiveProjectFolder } from './db.service'
@@ -108,7 +109,7 @@ export async function saveWritebackConfig(
   patch: Partial<WritebackConfig>
 ): Promise<WritebackConfig> {
   const next = { ...(await readWritebackConfig()), ...patch }
-  await fs.writeFile(await configPath(), JSON.stringify(next, null, 2), 'utf-8')
+  await writeJsonAtomic(await configPath(), next)
   return next
 }
 
