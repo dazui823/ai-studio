@@ -224,6 +224,17 @@ contextBridge.exposeInMainWorld('ledgerApi', {
   suppliers: () => ipcRenderer.invoke('ledger:suppliers') as Promise<string[]>
 })
 
+contextBridge.exposeInMainWorld('workbookApi', {
+  export: () => ipcRenderer.invoke('workbook:export') as Promise<{
+    ok: boolean
+    canceled?: boolean
+    file?: string
+    sheets?: number
+    rows?: number
+    error?: string
+  }>
+})
+
 contextBridge.exposeInMainWorld('expenseApi', {
   preview: (month: string) => ipcRenderer.invoke('expense:preview', month) as Promise<ExpensePreview>,
   commit: (decisions: ExpenseDecision[]) =>

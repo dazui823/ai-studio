@@ -54,6 +54,7 @@ export default function LedgerPanel() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [outMsg, setOutMsg] = useState('')
+  const [exporting, setExporting] = useState(false)
 
   /** 导入方向：预览弹窗 */
   const [importPv, setImportPv] = useState<ImportPreview | null>(null)
@@ -74,6 +75,27 @@ export default function LedgerPanel() {
 
   /** 写回支出表用哪个月：跟着账本最后一天走 */
   const month = summary?.lastDate ? summary.lastDate.slice(0, 7) : new Date().toISOString().slice(0, 7)
+
+  /* ---------------- 导出：软件 → 整本 Excel ---------------- */
+
+  const handleExport = async () => {
+    setExporting(true)
+    setError('')
+    setOutMsg('')
+    try {
+      const r = await window.workbookApi.export()
+      if (r.canceled) return
+      if (!r.ok) {
+        setError(r.error || '导出失败')
+        return
+      }
+      setOutMsg(`已导出 ${r.sheets} 张表、${r.rows} 行 → ${r.file}`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   /* ---------------- 方向一：表 → 软件 ---------------- */
 
@@ -236,6 +258,19 @@ export default function LedgerPanel() {
       <div className="ledger-dir-tip">
         这一页管「表和软件怎么对齐」，两个方向都先说清楚要改什么，你点了确认才动。
         <b>从表导入</b>=表覆盖软件；<b>写回到表</b>=软件覆盖表。
+      </div>
+
+      <div className="ledger-export">
+        <div>
+          <div className="ledger-export-title">整本导出（12 张表）</div>
+          <div className="ledger-export-hint">
+            收入日报 · 支出明细 · 上月余欠 · 报价 · 库存品档 · 盘点单 · 菜品 · 菜品用料 · 销售日报 · 员工与工资 · 贷款 · 供货商汇总。
+            每张表首行冻结，填完存哪你定。
+          </div>
+        </div>
+        <button className="btn btn-primary" disabled={exporting} onClick={() => void handleExport()}>
+          {exporting ? '生成中…' : '导出整本 Excel'}
+        </button>
       </div>
 
       <div className="ledger-import-grid">

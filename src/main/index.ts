@@ -24,6 +24,7 @@ import { registerQuoteIpc } from './services/quote.service'
 import { registerDishIpc } from './services/dish.service'
 import { registerStockIpc } from './services/stock.service'
 import { registerSalesIpc } from './services/sales.service'
+import { registerWorkbookIpc } from './services/workbook-export.service'
 import { attachProcessHandlers, registerLoggerIpc } from './services/logger.service'
 import {
   attachChildProcessLogging,
@@ -141,6 +142,7 @@ app.whenReady().then(() => {
   registerDishIpc()
   registerStockIpc()
   registerSalesIpc()
+  registerWorkbookIpc()
   ipcMain.handle('app:version', () => app.getVersion())
   createWindow()
   app.on('activate', () => {

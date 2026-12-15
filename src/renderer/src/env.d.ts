@@ -135,6 +135,16 @@ declare global {
     exportApi: {
       vertical: (recordId: string, mode: 'blur' | 'pad' | 'crop') => Promise<string>
     }
+    workbookApi: {
+      export: () => Promise<{
+        ok: boolean
+        canceled?: boolean
+        file?: string
+        sheets?: number
+        rows?: number
+        error?: string
+      }>
+    }
     ledgerApi: {
       get: () => Promise<LedgerData>
       summary: () => Promise<LedgerSummary>
