@@ -5,6 +5,7 @@ import DailyRevenueChart from './DailyRevenueChart'
 import SupplierRank from './SupplierRank'
 import StatCard from './StatCard'
 import DonutChart from './DonutChart'
+import LedgerPanel from './LedgerPanel'
 import type { ImageRecord } from '../../main/services/image.service'
 import type { DashboardData, LedgerData } from '../../main/services/ledger.service'
 
@@ -342,6 +343,11 @@ export default function HomePage() {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="panel">
+        <h2>整本工作簿</h2>
+        <LedgerPanel focus="workbook" />
       </section>
     </div>
   )

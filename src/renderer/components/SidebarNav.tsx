@@ -14,8 +14,7 @@ export const NAV: ViewKey[] = [
   '菜单/菜品库',
   '食材报价表',
   '库存报表',
-  '销售看板',
-  '导入'
+  '销售看板'
 ]
 
 const SVG = {

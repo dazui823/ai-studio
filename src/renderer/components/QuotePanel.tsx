@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { QuoteRecord } from '../../main/services/quote.service'
+import LedgerPanel from './LedgerPanel'
 
 function todayStr(): string {
   const d = new Date()
@@ -568,6 +569,11 @@ export default function QuotePanel() {
           </div>
         </div>
       )}
+
+      <div className="ent-sync">
+        <div className="ent-sync-title">从比价明细导入（可选）</div>
+        <LedgerPanel focus="quotes" />
+      </div>
     </div>
   )
 }

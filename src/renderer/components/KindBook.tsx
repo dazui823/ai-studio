@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { OpeningBalance, PayKind, PurchaseItem } from '../../main/services/ledger.service'
+import PurchaseDialog from './PurchaseDialog'
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
@@ -50,6 +51,8 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
   const [openings, setOpenings] = useState<OpeningBalance[]>([])
   const [keyword, setKeyword] = useState('')
   const [error, setError] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [banner, setBanner] = useState('')
 
   const month = todayStr().slice(0, 7)
 
@@ -163,8 +166,20 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
           />
+          <button className="btn" onClick={() => setDialogOpen(true)}>
+            ＋ 记一笔
+          </button>
         </div>
       </div>
+
+      {banner && (
+        <div className="book-banner">
+          <span>{banner}</span>
+          <button className="book-banner-x" onClick={() => setBanner('')}>
+            ✕
+          </button>
+        </div>
+      )}
 
       {error && <div className="chat-warn">⚠ {error}</div>}
 
@@ -267,6 +282,17 @@ export default function KindBook({ title, hint, kinds, owe }: Props) {
           ? '本月金额 = 本月进货 − 本月已结，也就是本月新增未结。应付未付 = 上月余欠 + 累计金额 − 累计已结，这是对账口径，和成本口径分开看。'
           : '只统计本页对应口径的流水，进货走「供货商」页。'}
       </div>
+
+      <PurchaseDialog
+        open={dialogOpen}
+        month={month}
+        kinds={kinds}
+        onClose={() => setDialogOpen(false)}
+        onSaved={(text) => {
+          setBanner(text)
+          void load()
+        }}
+      />
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { EntryDraft, SalesDay } from '../../main/services/ledger.service'
+import type { EntryDraft, Money3, SalesDay } from '../../main/services/ledger.service'
 import type { WritebackConfig } from '../../main/services/ledger-writeback.service'
 import { cellNum, evaluate, round2 } from '../src/utils/calc'
+import LedgerPanel from './LedgerPanel'
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -138,12 +139,26 @@ function hasAny(r: Row): boolean {
  * 只填「格子里没数」而且这行确实录了东西的位置，你手填的余额一律不动。
  * autos 记下哪些格子是程序算的，这样你回头改前面的数，它会跟着重算。
  */
-function reflow(rows: Row[], autos: Set<string>): { rows: Row[]; autos: Set<string> } {
+function reflow(
+  rows: Row[],
+  autos: Set<string>,
+  start: Money3 | null
+): { rows: Row[]; autos: Set<string> } {
   const out = rows.slice()
   const nextAutos = new Set(autos)
+  const open: Record<string, number> = {
+    bw: start ? start.wechat : 0,
+    ba: start ? start.alipay : 0,
+    bc: start ? start.cash : 0
+  }
+  const hasOpen: Record<string, boolean> = {
+    bw: Boolean(start),
+    ba: Boolean(start),
+    bc: Boolean(start)
+  }
 
   for (const [ik, ok, bk] of BAL_COLS) {
-    let prev: number | null = null
+    let prev: number | null = hasOpen[bk] ? open[bk] : null
     for (let i = 0; i < out.length; i++) {
       const r = out[i]
       const id = `${r.date}:${bk}`
@@ -202,18 +217,34 @@ export default function EntryPanel() {
   const [draftReady, setDraftReady] = useState(false)
   const [draftAt, setDraftAt] = useState('')
   const [restoreNonce, setRestoreNonce] = useState(0)
+  /** 各月月初余额，键是 'YYYY-MM' */
+  const [bankOpen, setBankOpen] = useState<Record<string, Money3>>({})
+  const [openDraft, setOpenDraft] = useState({ wechat: '', alipay: '', cash: '' })
+  const [openMsg, setOpenMsg] = useState('')
   const restoreRef = useRef<EntryDraft | null>(null)
   const hadDirty = useRef(false)
 
   const load = async () => {
     const data = await window.ledgerApi.get()
     setSales(data.sales)
+    setBankOpen(data.bankOpenings ?? {})
     setCfg(await window.ledgerApi.writebackConfig())
   }
 
   useEffect(() => {
     void load()
   }, [])
+
+  // 切月或刚存完，把该月的期初余额填回输入框
+  useEffect(() => {
+    const o = bankOpen[month]
+    setOpenDraft({
+      wechat: o ? String(o.wechat) : '',
+      alipay: o ? String(o.alipay) : '',
+      cash: o ? String(o.cash) : ''
+    })
+    setOpenMsg('')
+  }, [month, bankOpen])
 
   // 启动时看有没有上次没保存的草稿
   useEffect(() => {
@@ -324,7 +355,7 @@ export default function EntryPanel() {
       return next === raw ? r : { ...r, [key]: next }
     })
 
-    const res = reflow(settled, autos)
+    const res = reflow(settled, autos, bankOpen[month] ?? null)
     const changed = new Set(dirty)
     res.rows.forEach((r, i) => {
       if (r !== settled[i]) changed.add(r.date)
@@ -338,9 +369,10 @@ export default function EntryPanel() {
   /** 余额校验：上日余额 + 今日进 − 今日出，跟填的余额差多少 */
   const diffs = useMemo(() => {
     const out = new Map<string, Diff>()
-    let pw: number | null = null
-    let pa: number | null = null
-    let pc: number | null = null
+    const o = bankOpen[month]
+    let pw: number | null = o ? o.wechat : null
+    let pa: number | null = o ? o.alipay : null
+    let pc: number | null = o ? o.cash : null
 
     for (const r of rows) {
       const iw = cellNum(r.iw) ?? 0
@@ -373,7 +405,7 @@ export default function EntryPanel() {
       if (bc !== undefined) pc = bc
     }
     return out
-  }, [rows])
+  }, [rows, bankOpen, month])
 
   const shiftMonth = (delta: number) => {
     const [y, m] = month.split('-').map(Number)
@@ -382,11 +414,27 @@ export default function EntryPanel() {
   }
 
   /** 真正落库 + 写回 Excel */
+  /** 存当月期初余额：只当验算起点，不进营收也不进成本 */
+  const saveOpen = async () => {
+    const w = cellNum(openDraft.wechat) ?? 0
+    const a = cellNum(openDraft.alipay) ?? 0
+    const c = cellNum(openDraft.cash) ?? 0
+    try {
+      const next = await window.ledgerApi.saveBankOpening(month, { wechat: w, alipay: a, cash: c })
+      setBankOpen(next)
+      setOpenMsg(
+        `已存 ${month} 月初余额：微信 ${w.toFixed(2)}、支付宝 ${a.toFixed(2)}、现金 ${c.toFixed(2)}`
+      )
+    } catch (e) {
+      setOpenMsg(`保存失败：${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
   const commit = async () => {
     setSaving(true)
     setMsg('')
     try {
-      const settled = reflow(rows, autos).rows
+      const settled = reflow(rows, autos, bankOpen[month] ?? null).rows
       const items = settled
         .filter((r) => dirty.has(r.date) || r !== rows.find((x) => x.date === r.date))
         .map((r) => ({
@@ -600,7 +648,47 @@ export default function EntryPanel() {
           <button className="btn btn-ghost" onClick={pickFile}>
             选择收入表
           </button>
-          <span className="ledger-dir-note">写回表请去左侧「导入」页</span>
+          <span className="ledger-dir-note">写回表用页面下方的「跟收入表对一次」</span>
+        </div>
+      </div>
+
+      <div className="ent-open">
+        <div className="ent-open-head">
+          <strong>{month} 月初余额</strong>
+          <span>填上月最后一天三个账户各剩多少。有了它，当月第一天就能验算，不用等第二天。</span>
+        </div>
+        <div className="ent-open-acts">
+          <label>
+            微信
+            <input
+              inputMode="decimal"
+              placeholder="0.00"
+              value={openDraft.wechat}
+              onChange={(e) => setOpenDraft({ ...openDraft, wechat: e.target.value })}
+            />
+          </label>
+          <label>
+            支付宝
+            <input
+              inputMode="decimal"
+              placeholder="0.00"
+              value={openDraft.alipay}
+              onChange={(e) => setOpenDraft({ ...openDraft, alipay: e.target.value })}
+            />
+          </label>
+          <label>
+            现金
+            <input
+              inputMode="decimal"
+              placeholder="0.00"
+              value={openDraft.cash}
+              onChange={(e) => setOpenDraft({ ...openDraft, cash: e.target.value })}
+            />
+          </label>
+          <button className="btn btn-ghost" onClick={() => void saveOpen()}>
+            存起点
+          </button>
+          {openMsg && <span className="ent-open-msg">{openMsg}</span>}
         </div>
       </div>
 
@@ -694,6 +782,11 @@ export default function EntryPanel() {
       </div>
 
       {msg && <div className="ent-msg">{msg}</div>}
+
+      <div className="ent-sync">
+        <div className="ent-sync-title">跟收入表对一次（可选）</div>
+        <LedgerPanel focus="income" />
+      </div>
 
       {dialog && (
         <div className="ent-mask" onClick={() => dialog.cancelText === null && setDialog(null)}>

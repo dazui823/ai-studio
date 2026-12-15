@@ -16,6 +16,7 @@ import type {
   PayableRow,
   LoanInput,
   LoanItem,
+  Money3,
   PurchaseAppend,
   PurchaseInput,
   PurchaseItem,
@@ -227,6 +228,8 @@ contextBridge.exposeInMainWorld('ledgerApi', {
     ipcRenderer.invoke('ledger:purchase:append', inputs) as Promise<PurchaseItem[]>,
   saveLoan: (input: LoanInput) => ipcRenderer.invoke('ledger:loan:save', input) as Promise<LoanItem>,
   deleteLoan: (id: string) => ipcRenderer.invoke('ledger:loan:delete', id) as Promise<boolean>,
+  saveBankOpening: (month: string, money: Money3) =>
+    ipcRenderer.invoke('ledger:opening:save', month, money) as Promise<Record<string, Money3>>,
   suppliers: () => ipcRenderer.invoke('ledger:suppliers') as Promise<string[]>
 })
 

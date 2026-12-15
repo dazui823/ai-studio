@@ -16,6 +16,7 @@ import type {
   PayableRow,
   LoanInput,
   LoanItem,
+  Money3,
   PurchaseAppend,
   PurchaseInput,
   PurchaseItem,
@@ -206,6 +207,7 @@ declare global {
       appendPurchases: (inputs: PurchaseAppend[]) => Promise<PurchaseItem[]>
       saveLoan: (input: LoanInput) => Promise<LoanItem>
       deleteLoan: (id: string) => Promise<boolean>
+      saveBankOpening: (month: string, money: Money3) => Promise<Record<string, Money3>>
       suppliers: () => Promise<string[]>
     }
     expenseApi: {

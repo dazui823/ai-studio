@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { OpeningBalance, PayKind, PurchaseItem } from '../../main/services/ledger.service'
 import PurchaseDialog from './PurchaseDialog'
+import LedgerPanel from './LedgerPanel'
 
 
 function pad2(n: number): string {
@@ -37,6 +38,8 @@ interface Props {
   nameLabel?: string
   /** 这个页面上不认的名字，列表和合计都跳过（消耗成本页用来藏掉「工资」） */
   hiddenNames?: readonly string[]
+  /** 页脚挂不挂「跟支出表对一次」。只有供货商页用得上 */
+  showExpenseSync?: boolean
 }
 
 export default function PurchasePanel({
@@ -45,7 +48,8 @@ export default function PurchasePanel({
   hint,
   word = '进货',
   nameLabel = '供货商',
-  hiddenNames = []
+  hiddenNames = [],
+  showExpenseSync = false
 }: Props) {
   const [month, setMonth] = useState(todayStr().slice(0, 7))
   const [items, setItems] = useState<PurchaseItem[]>([])
@@ -252,7 +256,7 @@ export default function PurchasePanel({
           <button className="btn btn-ghost" onClick={() => setMonth(todayStr().slice(0, 7))}>
             回到本月
           </button>
-          <span className="ledger-dir-note">写回支出表请去左侧「导入」页</span>
+          <span className="ledger-dir-note">写回支出表用页面下方的「跟支出表对一次」</span>
           <button className="btn" onClick={openNew}>
             ＋ 记一笔
           </button>
@@ -533,6 +537,13 @@ export default function PurchasePanel({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {showExpenseSync && (
+        <div className="ent-sync">
+          <div className="ent-sync-title">跟支出表对一次（可选）</div>
+          <LedgerPanel focus="expense" />
         </div>
       )}
 

@@ -47,7 +47,19 @@ function money(n: number): string {
 
 const cellKey = (c: ExpenseCell): string => `${c.sheet}|${c.ref}`
 
-export default function LedgerPanel() {
+export type LedgerFocus = 'income' | 'expense' | 'quotes' | 'workbook'
+
+/**
+ * 不传 focus = 原来的「导入」整页（留着给调试用）。
+ * 传了 focus = 只渲染那一块，挂到对应看板里去。
+ */
+export default function LedgerPanel({ focus }: { focus?: LedgerFocus } = {}) {
+  const all = !focus
+  const showWb = all || focus === 'workbook'
+  const shownKinds: ImportKind[] = all
+    ? (['income', 'expense', 'quotes'] as ImportKind[])
+    : (['income', 'expense', 'quotes'] as ImportKind[]).filter((k) => k === focus)
+
   const [summary, setSummary] = useState<LedgerSummary | null>(null)
   const [payable, setPayable] = useState<PayableRow[]>([])
   const [reports, setReports] = useState<ImportReport[]>([])
@@ -289,40 +301,46 @@ export default function LedgerPanel() {
   const totalPayable = payable.reduce((n, p) => n + p.payable, 0)
 
   return (
-    <div className="project-page">
-      <div className="ledger-head">
-        <div>
-          <h2>经营账本</h2>
-          <div className="ledger-sub">
-            {summary && summary.salesDays > 0
-              ? `数据范围 ${summary.firstDate} ~ ${summary.lastDate}，共 ${summary.salesDays} 天`
-              : '还没有数据，先把三张表导进来'}
+    <div className={all ? 'project-page' : 'ledger-focus'}>
+      {all && (
+        <div className="ledger-head">
+          <div>
+            <h2>经营账本</h2>
+            <div className="ledger-sub">
+              {summary && summary.salesDays > 0
+                ? `数据范围 ${summary.firstDate} ~ ${summary.lastDate}，共 ${summary.salesDays} 天`
+                : '还没有数据，先把三张表导进来'}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="ledger-dir-tip">
-        这一页管「表和软件怎么对齐」，两个方向都先说清楚要改什么，你点了确认才动。
-        <b>从表导入</b>=表覆盖软件；<b>写回到表</b>=软件覆盖表。
-      </div>
+      {all && (
+        <div className="ledger-dir-tip">
+          这一页管「表和软件怎么对齐」，两个方向都先说清楚要改什么，你点了确认才动。
+          <b>从表导入</b>=表覆盖软件；<b>写回到表</b>=软件覆盖表。
+        </div>
+      )}
 
-      <div className="ledger-export">
-        <div>
-          <div className="ledger-export-title">整本工作簿（12 张表）</div>
-          <div className="ledger-export-hint">
-            收入日报 · 支出明细 · 上月余欠 · 报价 · 库存品档 · 盘点单 · 菜品 · 菜品用料 · 销售日报 · 员工与工资 · 贷款 · 供货商汇总。
-            每张表首行冻结。导出去改完，用「导入整本」导回来，先看清要写多少条再动手。
+      {showWb && (
+        <div className="ledger-export">
+          <div>
+            <div className="ledger-export-title">整本工作簿（12 张表）</div>
+            <div className="ledger-export-hint">
+              收入日报 · 支出明细 · 上月余欠 · 报价 · 库存品档 · 盘点单 · 菜品 · 菜品用料 · 销售日报 · 员工与工资 · 贷款 · 供货商汇总。
+              每张表首行冻结。导出去改完，用「导入整本」导回来，先看清要写多少条再动手。
+            </div>
+          </div>
+          <div className="ledger-export-btns">
+            <button className="btn btn-primary" disabled={exporting} onClick={() => void handleExport()}>
+              {exporting ? '生成中…' : '导出整本 Excel'}
+            </button>
+            <button className="btn btn-ghost" disabled={wbBusy} onClick={() => void handleWbPreview()}>
+              {wbBusy ? '读取中…' : '← 导入整本 Excel'}
+            </button>
           </div>
         </div>
-        <div className="ledger-export-btns">
-          <button className="btn btn-primary" disabled={exporting} onClick={() => void handleExport()}>
-            {exporting ? '生成中…' : '导出整本 Excel'}
-          </button>
-          <button className="btn btn-ghost" disabled={wbBusy} onClick={() => void handleWbPreview()}>
-            {wbBusy ? '读取中…' : '← 导入整本 Excel'}
-          </button>
-        </div>
-      </div>
+      )}
 
       {wbPv && (
         <div className="wb-pv">
@@ -379,7 +397,7 @@ export default function LedgerPanel() {
       )}
 
       <div className="ledger-import-grid">
-        {(['income', 'expense', 'quotes'] as ImportKind[]).map((kind) => (
+        {shownKinds.map((kind) => (
           <div className="ledger-import-card" key={kind}>
             <div className="ledger-import-title">{KIND_LABEL[kind]}</div>
             <div className="ledger-import-hint">{KIND_HINT[kind]}</div>
@@ -429,7 +447,7 @@ export default function LedgerPanel() {
         </div>
       ))}
 
-      {summary && (
+      {all && summary && (
         <>
           <div className="home-stats">
             <StatCard

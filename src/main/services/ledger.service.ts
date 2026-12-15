@@ -124,6 +124,8 @@ export interface LedgerData {
   quotes: QuoteItem[]
   recipes: RecipeItem[]
   loans: LoanItem[]
+  /** 各月月初的三个账户余额，键是 'YYYY-MM'。用来给当月第一天验算起点。 */
+  bankOpenings: Record<string, Money3>
 }
 
 export const EMPTY_LEDGER: LedgerData = {
@@ -132,7 +134,8 @@ export const EMPTY_LEDGER: LedgerData = {
   openings: [],
   quotes: [],
   recipes: [],
-  loans: []
+  loans: [],
+  bankOpenings: {}
 }
 
 async function ledgerPath(): Promise<string> {
@@ -153,7 +156,8 @@ export async function readLedger(): Promise<LedgerData> {
       openings: data.openings ?? [],
       quotes: data.quotes ?? [],
       recipes: data.recipes ?? [],
-      loans: data.loans ?? []
+      loans: data.loans ?? [],
+      bankOpenings: data.bankOpenings ?? {}
     }
   } catch {
     // 文件坏了不静默清空：返回空但保留原文件，让下次写入前先被人看见
@@ -616,6 +620,24 @@ export async function listSuppliers(): Promise<string[]> {
   return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-CN'))
 }
 
+/**
+ * 存某个月的期初余额：月初那天三个账户各有多少。
+ * 只给余额验算当起点，不进营收、不进成本。
+ */
+export async function saveBankOpening(month: string, money: Money3): Promise<Record<string, Money3>> {
+  const data = await readLedger()
+  const next: Record<string, Money3> = {
+    ...data.bankOpenings,
+    [month]: {
+      wechat: round2(money.wechat ?? 0),
+      alipay: round2(money.alipay ?? 0),
+      cash: round2(money.cash ?? 0)
+    }
+  }
+  await writeLedger({ ...data, bankOpenings: next })
+  return next
+}
+
 export function registerLedgerIpc(): void {
   ipcMain.handle('ledger:get', () => readLedger())
   ipcMain.handle('ledger:summary', async () => summarize(await readLedger()))
@@ -648,6 +670,9 @@ export function registerLedgerIpc(): void {
   ipcMain.handle('ledger:suppliers', () => listSuppliers())
   ipcMain.handle('ledger:loan:save', (_e, input: LoanInput) => saveLoan(input))
   ipcMain.handle('ledger:loan:delete', (_e, id: string) => deleteLoan(id))
+  ipcMain.handle('ledger:opening:save', (_e, month: string, money: Money3) =>
+    saveBankOpening(month, money)
+  )
 }
 
 /* ---------------------------- 首页看板（3.1-M2） ---------------------------- */

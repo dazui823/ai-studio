@@ -7,7 +7,6 @@ import KnowledgePanel from '../components/KnowledgePanel'
 import RecordPanel from '../components/RecordPanel'
 import ClipPanel from '../components/ClipPanel'
 import SettingsPanel from '../components/SettingsPanel'
-import LedgerPanel from '../components/LedgerPanel'
 import EntryPanel from '../components/EntryPanel'
 import PurchasePanel from '../components/PurchasePanel'
 import EntryWorkspace from '../components/EntryWorkspace'
@@ -108,6 +107,7 @@ export default function App() {
               hint="这里看账、对账、改错。记进货和结算统一走右上角「＋ 记一笔」，录完这里自动更新。"
               word="进货"
               nameLabel="供货商"
+              showExpenseSync
             />
           ) : view === '供货商档案' ? (
             <KindBook
@@ -137,8 +137,6 @@ export default function App() {
             <StockPanel />
           ) : view === '销售看板' ? (
             <SalesPanel />
-          ) : view === '导入' ? (
-            <LedgerPanel />
           ) : view === '项目' ? (
             <ProjectPage />
           ) : view === '素材库' ? (

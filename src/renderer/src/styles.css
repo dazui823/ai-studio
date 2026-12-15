@@ -2125,6 +2125,90 @@ textarea::placeholder {
   background: var(--bg-subtle);
 }
 
+/* ── 账本页：月初余额（验算起点） ── */
+.ent-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.ent-open-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 240px;
+}
+
+.ent-open-head strong {
+  font-size: 13px;
+}
+
+.ent-open-head span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ent-open-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ent-open-acts label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ent-open-acts input {
+  width: 96px;
+  padding: 5px 8px;
+  font-size: 13px;
+  text-align: right;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.ent-open-msg {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ── 挂到别的页面里的那一小块（只渲染导入/写回，不带头图标题） ── */
+.ledger-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ent-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.ent-sync-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
 .ent-wb-left {
   display: flex;
   align-items: flex-start;
