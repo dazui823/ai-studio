@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import { resolveDbDir } from './paths'
 import { logInfo, reportError } from './logger.service'
 import { readLedger, type SalesDay } from './ledger.service'
+import { getActiveProjectFolder } from './db.service'
 
 /**
  * 收入表写回（3.1-M3）
@@ -451,6 +452,7 @@ export function registerLedgerWritebackIpc(): void {
   ipcMain.handle('ledger:writeback:pick', async (): Promise<WritebackConfig | { canceled: true }> => {
     const res = await dialog.showOpenDialog({
       title: '指定要同步的收入表',
+      defaultPath: (await getActiveProjectFolder()) || undefined,
       properties: ['openFile'],
       filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }]
     })

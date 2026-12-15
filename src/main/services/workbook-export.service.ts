@@ -4,6 +4,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
 import { reportError } from './logger.service'
+import { getActiveProjectFolder } from './db.service'
 
 /**
  * 整本工作簿导出（3.1-M12 第①步：只出,不入）
@@ -475,13 +476,12 @@ export async function exportWorkbook(): Promise<ExportResult> {
     // AIJIA_EXPORT_PATH 只给无人值守自测用，正常使用不设这个变量就走弹窗
     let target = process.env.AIJIA_EXPORT_PATH ?? ''
     if (!target) {
+      // 当前项目绑了文件夹就默认存那儿，没绑退回桌面
+      const projFolder = await getActiveProjectFolder()
+      const baseDir = projFolder || join(process.env.USERPROFILE ?? '', 'Desktop')
       const res = await dialog.showSaveDialog({
         title: '导出整本工作簿',
-        defaultPath: join(
-          process.env.USERPROFILE ?? '',
-          'Desktop',
-          `亿嘉酒店工作台_${stamp}.xlsx`
-        ),
+        defaultPath: join(baseDir, `亿嘉酒店工作台_${stamp}.xlsx`),
         filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }]
       })
       if (res.canceled || !res.filePath) return { ok: false, canceled: true }

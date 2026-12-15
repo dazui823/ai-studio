@@ -336,6 +336,84 @@ textarea::placeholder {
   font-size: 12px;
 }
 
+/* ---------- 本地工作项目：绑文件夹 ---------- */
+.proj-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+
+.proj-folder-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proj-folder-row .btn {
+  flex: none;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.proj-create-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.proj-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.proj-folder-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.proj-folder-path {
+  flex: 1;
+  min-width: 0;
+  color: var(--primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proj-folder-none {
+  color: var(--text-muted);
+}
+
+.proj-mini-btn {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.proj-mini-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 .chat-panel {
   display: flex;
   flex-direction: column;

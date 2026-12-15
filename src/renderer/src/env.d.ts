@@ -50,6 +50,10 @@ declare global {
       create: (project: ProjectRecord) => Promise<ProjectRecord>
       remove: (ids: string[]) => Promise<ProjectRecord[]>
       backup: () => Promise<string>
+      pickFolder: () => Promise<string | null>
+      setFolder: (id: string, folder: string) => Promise<ProjectRecord[]>
+      openFolder: (folder: string) => Promise<{ ok: boolean; error?: string }>
+      setActive: (id: string | null) => Promise<void>
     }
     chatApi: {
       start: (projectId: string, text: string, images?: string[], scope?: string) => Promise<unknown>

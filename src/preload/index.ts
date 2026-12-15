@@ -56,7 +56,13 @@ contextBridge.exposeInMainWorld('dbApi', {
   list: () => ipcRenderer.invoke('db:list') as Promise<ProjectRecord[]>,
   create: (project: ProjectRecord) => ipcRenderer.invoke('db:create', project),
   remove: (ids: string[]) => ipcRenderer.invoke('db:delete', ids) as Promise<ProjectRecord[]>,
-  backup: () => ipcRenderer.invoke('db:backup') as Promise<string>
+  backup: () => ipcRenderer.invoke('db:backup') as Promise<string>,
+  pickFolder: () => ipcRenderer.invoke('db:pickFolder') as Promise<string | null>,
+  setFolder: (id: string, folder: string) =>
+    ipcRenderer.invoke('db:setFolder', id, folder) as Promise<ProjectRecord[]>,
+  openFolder: (folder: string) =>
+    ipcRenderer.invoke('db:openFolder', folder) as Promise<{ ok: boolean; error?: string }>,
+  setActive: (id: string | null) => ipcRenderer.invoke('db:setActive', id) as Promise<void>
 })
 
 contextBridge.exposeInMainWorld('chatApi', {

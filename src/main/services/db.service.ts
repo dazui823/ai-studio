@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron'
+import { ipcMain, dialog, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -9,6 +9,8 @@ export interface ProjectRecord {
   id: string
   name: string
   description: string
+  /** 绑定的本地文件夹绝对路径；没绑就是 undefined */
+  folder?: string
   createdAt: number
   updatedAt: number
 }
@@ -111,9 +113,90 @@ export async function deleteProjectsByIds(ids: string[]): Promise<ProjectRecord[
   return remaining
 }
 
+/**
+ * 当前选中项目落盘（workspace.json）。
+ * 导出 / 导入的默认目录要跟着「当前项目绑的文件夹」走，
+ * 主进程不知道界面上选了哪个项目，所以选中动作要写一份到磁盘。
+ */
+interface WorkspaceState {
+  activeProjectId: string | null
+}
+
+async function readWorkspace(): Promise<WorkspaceState> {
+  const dbDir = await ensureDbDir()
+  const file = join(dbDir, 'workspace.json')
+  if (!existsSync(file)) return { activeProjectId: null }
+  try {
+    const raw = await fs.readFile(file, 'utf-8')
+    const o = JSON.parse(raw) as WorkspaceState
+    return { activeProjectId: o.activeProjectId ?? null }
+  } catch {
+    return { activeProjectId: null }
+  }
+}
+
+async function writeWorkspace(state: WorkspaceState): Promise<void> {
+  const dbDir = await ensureDbDir()
+  await fs.writeFile(join(dbDir, 'workspace.json'), JSON.stringify(state, null, 2), 'utf-8')
+}
+
+export async function setActiveProject(id: string | null): Promise<void> {
+  await writeWorkspace({ activeProjectId: id })
+}
+
+/**
+ * 当前项目绑的文件夹；没有项目 / 没绑 / 目录已经不在了，都返回空串。
+ * 每次现读，不缓存 —— 用户在资源管理器里删了文件夹，下次就该退回桌面。
+ */
+export async function getActiveProjectFolder(): Promise<string> {
+  try {
+    const { activeProjectId } = await readWorkspace()
+    if (!activeProjectId) return ''
+    const projects = await readProjects()
+    const p = projects.find((x) => x.id === activeProjectId)
+    if (!p?.folder) return ''
+    return existsSync(p.folder) ? p.folder : ''
+  } catch {
+    return ''
+  }
+}
+
 export function registerDbIpc(): void {
   ipcMain.handle('db:list', () => readProjects())
   ipcMain.handle('db:create', (_e, project: ProjectRecord) => createProject(project))
   ipcMain.handle('db:delete', (_e, ids: string[]) => deleteProjectsByIds(ids))
   ipcMain.handle('db:backup', () => backupDb())
+
+  ipcMain.handle('db:pickFolder', async (): Promise<string | null> => {
+    const res = await dialog.showOpenDialog({
+      title: '选一个本地文件夹当项目目录',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (res.canceled || res.filePaths.length === 0) return null
+    return res.filePaths[0]
+  })
+
+  ipcMain.handle('db:setFolder', async (_e, id: string, folder: string): Promise<ProjectRecord[]> => {
+    const projects = await readProjects()
+    const next = projects.map((p) =>
+      p.id === id ? { ...p, folder, updatedAt: Date.now() } : p
+    )
+    await fs.writeFile(
+      join(await ensureDbDir(), 'projects.json'),
+      JSON.stringify(next, null, 2),
+      'utf-8'
+    )
+    return next
+  })
+
+  ipcMain.handle('db:openFolder', async (_e, folder: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!folder) return { ok: false, error: '这个项目还没绑文件夹' }
+    if (!existsSync(folder)) return { ok: false, error: '文件夹不在了，可能被移走或删了' }
+    const err = await shell.openPath(folder)
+    return err ? { ok: false, error: err } : { ok: true }
+  })
+
+  ipcMain.handle('db:setActive', async (_e, id: string | null): Promise<void> => {
+    await setActiveProject(id)
+  })
 }

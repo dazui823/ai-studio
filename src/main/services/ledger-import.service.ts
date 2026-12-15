@@ -13,6 +13,7 @@ import {
 } from './ledger.service'
 import { logInfo, reportError } from './logger.service'
 import { saveWritebackConfig } from './ledger-writeback.service'
+import { getActiveProjectFolder } from './db.service'
 
 /**
  * Excel 导入（3.1-M1）
@@ -675,30 +676,35 @@ async function commitImport(token: string): Promise<ImportReport | { error: stri
   return hit.report
 }
 
+/** 选 Excel：当前项目绑了文件夹就从那儿起，省得每次翻盘 */
+async function pickExcelFile(title: string): Promise<string | null> {
+  const projFolder = await getActiveProjectFolder()
+  const res = await dialog.showOpenDialog({
+    title,
+    defaultPath: projFolder || undefined,
+    properties: ['openFile'],
+    filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }]
+  })
+  if (res.canceled || res.filePaths.length === 0) return null
+  return res.filePaths[0]
+}
+
 export function registerLedgerImportIpc(): void {
   ipcMain.handle(
     'ledger:import',
     async (_e, kind: ImportKind): Promise<ImportReport | { canceled: true }> => {
-      const res = await dialog.showOpenDialog({
-        title: TITLES[kind] ?? '选择 Excel 文件',
-        properties: ['openFile'],
-        filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }]
-      })
-      if (res.canceled || res.filePaths.length === 0) return { canceled: true }
-      return runImport(kind, res.filePaths[0])
+      const file = await pickExcelFile(TITLES[kind] ?? '选择 Excel 文件')
+      if (!file) return { canceled: true }
+      return runImport(kind, file)
     }
   )
 
   ipcMain.handle(
     'ledger:import:preview',
     async (_e, kind: ImportKind): Promise<ImportPreview | { canceled: true }> => {
-      const res = await dialog.showOpenDialog({
-        title: TITLES[kind] ?? '选择 Excel 文件',
-        properties: ['openFile'],
-        filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }]
-      })
-      if (res.canceled || res.filePaths.length === 0) return { canceled: true }
-      return previewImport(kind, res.filePaths[0])
+      const file = await pickExcelFile(TITLES[kind] ?? '选择 Excel 文件')
+      if (!file) return { canceled: true }
+      return previewImport(kind, file)
     }
   )
 
