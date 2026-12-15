@@ -39,6 +39,7 @@ import type {
 } from '../../main/services/expense-writeback.service'
 import type { EmployeeInput, SalaryData } from '../../main/services/salary.service'
 import type { QuoteData, QuoteInput } from '../../main/services/quote.service'
+import type { ComboData, ComboInput } from '../../main/services/combo.service'
 import type { DishData, DishInput } from '../../main/services/dish.service'
 import type { StockViewPayload, StockCountInput } from '../../main/services/stock.service'
 import type { SalesView } from '../../main/services/sales.service'
@@ -183,6 +184,27 @@ declare global {
         error?: string
       }>
     }
+    dishImportApi: {
+      preview: () => Promise<{
+        ok: boolean
+        canceled?: boolean
+        file?: string
+        sheet?: string
+        total: number
+        lines: number
+        warnings: string[]
+        error?: string
+      }>
+      run: (file: string) => Promise<{
+        ok: boolean
+        file?: string
+        sheet?: string
+        total: number
+        lines: number
+        warnings: string[]
+        error?: string
+      }>
+    }
     ledgerApi: {
       get: () => Promise<LedgerData>
       summary: () => Promise<LedgerSummary>
@@ -240,6 +262,12 @@ declare global {
       save: (input: DishInput) => Promise<DishData>
       remove: (id: string) => Promise<DishData>
       reset: () => Promise<DishData>
+    }
+    comboApi: {
+      get: () => Promise<ComboData>
+      save: (input: ComboInput) => Promise<ComboData>
+      remove: (id: string) => Promise<ComboData>
+      reset: () => Promise<ComboData>
     }
     stockApi: {
       view: () => Promise<StockViewPayload>

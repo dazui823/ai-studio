@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDbDir } from './paths'
+import { guessQuoteCategory, normalizeQuoteCategory } from './quote.category'
 
 /**
  * 食材报价台账（3.1-M7）
@@ -18,6 +19,8 @@ export interface QuoteRecord {
   id: string
   /** 品名，比价按「品名 + 单位 + 规格」成组 */
   name: string
+  /** 食材品类，见 quote.category.ts 的 QUOTE_CATEGORIES。空串＝还没归类 */
+  category: string
   /** 计价单位：斤 / 公斤 / 件 / 袋 / 箱。单价是「元/这个单位」 */
   unit: string
   /** 包装或品质说明，比如 20L / 25kg / 土猪。可以空着 */
@@ -45,6 +48,7 @@ export interface QuoteData {
 export interface QuoteInput {
   id?: string
   name: string
+  category?: string
   unit?: string
   spec?: string
   supplier: string
@@ -81,6 +85,7 @@ function seedData(): QuoteData {
   const items: QuoteRecord[] = rows.map((r, i) => ({
     id: `quo-seed-${String(i + 1).padStart(2, '0')}`,
     name: r[0],
+    category: guessQuoteCategory(r[0]),
     unit: r[1],
     spec: r[2],
     supplier: r[3],
@@ -110,6 +115,8 @@ function normalize(d: Partial<QuoteData> | null | undefined): QuoteData {
     items.push({
       id: typeof raw.id === 'string' && raw.id ? raw.id : `quo-${items.length + 1}`,
       name: raw.name.trim(),
+      // 老数据没有品类，读的时候按品名补一次，不写回文件，等下次编辑才落盘
+      category: normalizeQuoteCategory(raw.category) || guessQuoteCategory(raw.name),
       unit: typeof raw.unit === 'string' ? raw.unit.trim() : '',
       spec: typeof raw.spec === 'string' ? raw.spec.trim() : '',
       supplier: raw.supplier.trim(),
@@ -193,6 +200,7 @@ export function saveQuote(input: QuoteInput): Promise<QuoteData> {
     const spec = (input.spec || '').trim()
     const unit = (input.unit || '').trim()
     const date = input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : today()
+    const category = normalizeQuoteCategory(input.category) || guessQuoteCategory(name)
 
     const list = data.items.slice()
     const idx = input.id ? list.findIndex((q) => q.id === input.id) : -1
@@ -201,6 +209,7 @@ export function saveQuote(input: QuoteInput): Promise<QuoteData> {
       list[idx] = {
         ...list[idx],
         name,
+        category,
         unit,
         spec,
         supplier,
@@ -214,6 +223,7 @@ export function saveQuote(input: QuoteInput): Promise<QuoteData> {
       list.push({
         id: `quo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         name,
+        category,
         unit,
         spec,
         supplier,

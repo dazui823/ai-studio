@@ -15,6 +15,7 @@ import SalaryBook from '../components/SalaryBook'
 import LoanPanel from '../components/LoanPanel'
 import QuotePanel from '../components/QuotePanel'
 import RecipeBook from '../components/RecipeBook'
+import ComboPanel from '../components/ComboPanel'
 import StockPanel from '../components/StockPanel'
 import SalesPanel from '../components/SalesPanel'
 import FloatAssistant from '../components/FloatAssistant'
@@ -131,6 +132,8 @@ export default function App() {
             <LoanPanel />
           ) : view === '菜单/菜品库' ? (
             <RecipeBook />
+          ) : view === '套餐' ? (
+            <ComboPanel />
           ) : view === '食材报价表' ? (
             <QuotePanel />
           ) : view === '库存报表' ? (

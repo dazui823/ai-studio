@@ -21,6 +21,7 @@ import { registerExpenseWritebackIpc } from './services/expense-writeback.servic
 import { registerUiPrefsIpc } from './services/ui-prefs.service'
 import { registerSalaryIpc } from './services/salary.service'
 import { registerQuoteIpc } from './services/quote.service'
+import { registerComboIpc } from './services/combo.service'
 import { registerDishIpc } from './services/dish.service'
 import { registerStockIpc } from './services/stock.service'
 import { registerSalesIpc } from './services/sales.service'
@@ -140,6 +141,7 @@ app.whenReady().then(() => {
   registerUiPrefsIpc()
   registerSalaryIpc()
   registerQuoteIpc()
+  registerComboIpc()
   registerDishIpc()
   registerStockIpc()
   registerSalesIpc()

@@ -3967,6 +3967,300 @@ textarea::placeholder {
   min-width: 100%;
 }
 
+/* 食材品类小标签：九类九色，采购口子一眼分开 */
+.qt-cat {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  background: #eef0f2;
+  color: #5b6270;
+}
+
+.qt-cat[data-qcat='鲜肉'] {
+  background: #f9e2e2;
+  color: #a13b3b;
+}
+
+.qt-cat[data-qcat='禽蛋'] {
+  background: #fdf3d8;
+  color: #8a6a17;
+}
+
+.qt-cat[data-qcat='水产'] {
+  background: #e2eef8;
+  color: #2f5f8a;
+}
+
+.qt-cat[data-qcat='蔬菜'] {
+  background: #e8f2df;
+  color: #4b6f26;
+}
+
+.qt-cat[data-qcat='豆制品'] {
+  background: #f5f0df;
+  color: #7a6633;
+}
+
+.qt-cat[data-qcat='干货'] {
+  background: #efe7dc;
+  color: #6e5233;
+}
+
+.qt-cat[data-qcat='调味品'] {
+  background: #f3e2ee;
+  color: #8a3f72;
+}
+
+.qt-cat[data-qcat='粮油'] {
+  background: #f0ecdf;
+  color: #5f5636;
+}
+
+.qt-cat[data-qcat='酒水饮料'] {
+  background: #e6e9f5;
+  color: #3f4a8a;
+}
+
+.qt-cat-none {
+  background: #fff;
+  color: #98a0ad;
+  border: 1px dashed #c6ccd6;
+}
+
+/* 品类筛选下拉，跟搜索框一个高度 */
+.qt-cat-filter {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.qt-cat-filter:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+/* 还有没归类的货，数字标黄提醒一下 */
+.pur-stat-warn strong {
+  color: #b26b00;
+}
+
+/* ============ 套餐页 ============ */
+.cb-page {
+  padding: 20px 24px 40px;
+}
+
+.cb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.cb-empty {
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.cb-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.cb-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.cb-card-head h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-title);
+}
+
+.cb-kind {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #4a5a72;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.cb-kind-banquet {
+  background: #fbe6e3;
+  color: #a13b30;
+}
+
+.cb-price {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cb-price strong {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.cb-price em {
+  margin-left: 3px;
+  font-size: 12px;
+  font-style: normal;
+  color: var(--text-muted);
+}
+
+.cb-sum {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 16px;
+  background: var(--bg-subtle);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.cb-sum b {
+  font-size: 15px;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.cb-save {
+  margin-left: auto;
+  font-weight: 600;
+  color: #2f7d4f;
+}
+
+.cb-save-bad {
+  color: #c0392b;
+}
+
+.cb-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  padding: 12px 16px;
+  flex: 1;
+}
+
+.cb-group {
+  min-width: 150px;
+}
+
+.cb-group-name {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+
+.cb-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cb-group li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.cb-dish {
+  white-space: nowrap;
+}
+
+.cb-dish-price {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cb-li-miss .cb-dish,
+.cb-li-miss .cb-dish-price {
+  color: #c0392b;
+}
+
+.cb-ops {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* 套餐编辑弹窗：比默认宽一点，好摆菜 */
+.cb-dialog {
+  width: 720px;
+  max-width: 92vw;
+}
+
+.cb-edit-list {
+  margin-top: 12px;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.cb-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.cb-edit-row:last-child {
+  border-bottom: none;
+}
+
+.cb-edit-name {
+  flex: 1;
+  color: var(--text-body);
+}
+
+.cb-edit-row select {
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-card);
+  color: var(--text-body);
+  font-size: 12px;
+}
+
+.cb-edit-price {
+  width: 62px;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* 比价：一家一个标签，最低价描绿边 */
 .qt-tags {
   display: flex;
@@ -5967,6 +6261,48 @@ textarea::placeholder {
   font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+/* 七类各一个颜色，扫一眼就能分堆；认不得的分类保持上面的灰色 */
+.ds-cat[data-cat='凉菜'] {
+  background: #e6f1f0;
+  border-color: #bcded9;
+  color: #2c6660;
+}
+.ds-cat[data-cat='特色菜'] {
+  background: #f8f0da;
+  border-color: #e6d3a3;
+  color: #85611c;
+}
+.ds-cat[data-cat='素菜'] {
+  background: #e8f2df;
+  border-color: #c6dcae;
+  color: #4b6f26;
+}
+.ds-cat[data-cat='热菜'] {
+  background: #f9e8dd;
+  border-color: #eec6ac;
+  color: #9c4f28;
+}
+.ds-cat[data-cat='汤羹'] {
+  background: #e6eef7;
+  border-color: #bed2e8;
+  color: #3a6088;
+}
+.ds-cat[data-cat='主食'] {
+  background: #f4efe1;
+  border-color: #ddd0b0;
+  color: #73603a;
+}
+.ds-cat[data-cat='甜品'] {
+  background: #f9e7ef;
+  border-color: #edc3d4;
+  color: #a04c71;
+}
+.ds-cat[data-cat='其它'] {
+  background: #edeaec;
+  border-color: #d4ccd2;
+  color: #6b5f68;
 }
 
 .ds-rate {

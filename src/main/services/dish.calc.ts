@@ -13,7 +13,7 @@
  */
 
 /** 菜品分类，顺序就是表格里的排序 */
-export const DISH_CATEGORIES = ['凉菜', '特色菜', '素菜', '热菜', '汤羹', '主食'] as const
+export const DISH_CATEGORIES = ['凉菜', '特色菜', '素菜', '热菜', '汤羹', '主食', '甜品', '其它'] as const
 
 export type DishCategory = (typeof DISH_CATEGORIES)[number]
 
@@ -29,14 +29,18 @@ export interface CategoryRule {
   fuel: number
 }
 
-/** 六类的目标毛利线和三项粗算默认值，来自那份核算表的「成本口径」页 */
+/** 各品类的目标毛利线和三项粗算默认值，来自那份核算表的「成本口径」页 */
 export const CATEGORY_RULES: CategoryRule[] = [
   { category: '凉菜', targetRate: 0.7, aux: 0.6, seasoning: 1.8, fuel: 0.3 },
   { category: '特色菜', targetRate: 0.55, aux: 2.5, seasoning: 2.2, fuel: 1.5 },
   { category: '素菜', targetRate: 0.68, aux: 0.8, seasoning: 1.0, fuel: 0.8 },
   { category: '热菜', targetRate: 0.58, aux: 1.5, seasoning: 2.0, fuel: 1.2 },
   { category: '汤羹', targetRate: 0.6, aux: 1.0, seasoning: 1.2, fuel: 0.9 },
-  { category: '主食', targetRate: 0.65, aux: 0.3, seasoning: 0.5, fuel: 0.5 }
+  { category: '主食', targetRate: 0.65, aux: 0.3, seasoning: 0.5, fuel: 0.5 },
+  { category: '甜品', targetRate: 0.7, aux: 1.0, seasoning: 0.3, fuel: 1.5 },
+  // 其它：目前装的是免费送的小料（洋葱、蒜泥、咸菜这类），没有售价，毛利算不出来，
+  // 但料钱得记，不然送出去的东西不知道花多少
+  { category: '其它', targetRate: 0.6, aux: 0.2, seasoning: 0.2, fuel: 0.1 }
 ]
 
 /** 认不得的分类按热菜算，别让页面崩 */

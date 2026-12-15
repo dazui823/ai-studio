@@ -70,6 +70,9 @@ export default function RecipeBook() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [impBusy, setImpBusy] = useState(false)
+  const [impMsg, setImpMsg] = useState('')
+  const [impErr, setImpErr] = useState('')
 
   useEffect(() => {
     void window.dishApi.get().then((d) => setDishes(d.items))
@@ -78,6 +81,39 @@ export default function RecipeBook() {
       setPinned(d.pinned ?? {})
     })
   }, [])
+
+  /** 从 Excel 导菜品：只认「菜名」，写库只碰 dish.json */
+  const doImport = async (): Promise<void> => {
+    setImpErr('')
+    setImpMsg('')
+    setImpBusy(true)
+    try {
+      const pv = await window.dishImportApi.preview()
+      if (pv.canceled) return
+      if (!pv.ok) {
+        setImpErr(pv.error || '这张表读不出来')
+        return
+      }
+      const tip = `认出的表是「${pv.sheet ?? '—'}」：${pv.total} 道菜${
+        pv.lines ? `、${pv.lines} 条用料` : ''
+      }。\n同名菜按新表覆盖，新菜直接新增。写进去？`
+      if (!window.confirm(tip)) return
+      const r = await window.dishImportApi.run(pv.file as string)
+      if (!r.ok) {
+        setImpErr(r.error || '导入没成功')
+        return
+      }
+      setImpMsg(
+        `导进 ${r.total} 道菜${r.lines ? `、${r.lines} 条用料` : ''}，库里同名的已经按新表更新。`
+      )
+      const d = await window.dishApi.get()
+      setDishes(d.items)
+    } catch (e) {
+      setImpErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setImpBusy(false)
+    }
+  }
 
   const priceMap = useMemo(() => latestPriceMap(quotes, pinned), [quotes, pinned])
 
@@ -107,8 +143,15 @@ export default function RecipeBook() {
     const k = kw.trim()
     const list = k ? dishes.filter((d) => d.name.includes(k) || d.category.includes(k)) : dishes
     return list.slice().sort((a, b) => {
-      const byCat = DISH_CATEGORIES.indexOf(a.category as never) - DISH_CATEGORIES.indexOf(b.category as never)
+      // 六类成本分类按固定顺序在前；收银机带来的其他分类（白酒专区、餐盒…）排在后面，自己聚成一堆
+      const rank = (c: string): number => {
+        const i = DISH_CATEGORIES.indexOf(c as never)
+        return i < 0 ? DISH_CATEGORIES.length : i
+      }
+      const byCat = rank(a.category) - rank(b.category)
       if (byCat !== 0) return byCat
+      const byCatName = a.category.localeCompare(b.category, 'zh')
+      if (byCatName !== 0) return byCatName
       return a.name.localeCompare(b.name, 'zh')
     })
   }, [dishes, kw])
@@ -119,9 +162,13 @@ export default function RecipeBook() {
     let missing = 0
     let rateSum = 0
     let rateCount = 0
+    let sellable = 0
     for (const d of dishes) {
       const c = costs.get(d.id)
       if (!c) continue
+      // 售价 0 的是免费送的（切点洋葱、咸菜这类小料），毛利恒为负，不进达标统计
+      if (!(d.price > 0)) continue
+      sellable += 1
       if (c.missingCount === 0 && d.price > 0) rateSum += c.grossRate
       if (c.missingCount === 0 && d.price > 0) rateCount += 1
       if (c.missingCount > 0) {
@@ -133,6 +180,7 @@ export default function RecipeBook() {
     }
     return {
       count: dishes.length,
+      sellable,
       ok,
       bad,
       missing,
@@ -304,7 +352,7 @@ export default function RecipeBook() {
           <span>达标</span>
           <strong>
             {stats.ok}
-            <i className="ds-of">/{stats.count}</i>
+            <i className="ds-of">/{stats.sellable}</i>
           </strong>
           <em>按品类目标毛利</em>
         </div>
@@ -371,7 +419,7 @@ export default function RecipeBook() {
                   <Fragment key={d.id}>
                     <tr>
                       <td>
-                        <span className="ds-cat">{d.category}</span>
+                        <span className="ds-cat" data-cat={d.category}>{d.category}</span>
                       </td>
                       <td className="pur-name">{d.name}</td>
                       <td className="pur-num">{money(d.price)}</td>
@@ -407,6 +455,10 @@ export default function RecipeBook() {
                         {c && c.missingCount > 0 ? (
                           <span className="ds-rate ds-rate-thin" title="有主料没行情，成本算少了，毛利率不准">
                             算不准
+                          </span>
+                        ) : !(d.price > 0) ? (
+                          <span className="ds-rate" style={{ color: 'var(--text-muted)' }} title="没有售价（免费送的小料或赠品），算不了毛利率">
+                            —
                           </span>
                         ) : (
                           <span className={levelClass(level)} title={`目标 ${c ? pct(c.targetRate) : ''}`}>
@@ -652,6 +704,25 @@ export default function RecipeBook() {
           </div>
         </div>
       )}
+
+      <div className="ent-sync">
+        <div className="ent-sync-title">从表导入菜品（可选）</div>
+        <div className="ent-open">
+          <div className="ent-open-head">
+            <strong>菜品表</strong>
+            <span>
+              第一行要有「菜名」，售价有就导；分类、辅料、调料、燃料、用料这些列可以先空着，以后补。
+            </span>
+          </div>
+          <div className="ent-open-acts">
+            <button className="btn" onClick={() => void doImport()} disabled={impBusy}>
+              {impBusy ? '导…' : '← 选文件导入'}
+            </button>
+          </div>
+        </div>
+        {impMsg && <div className="ent-open-msg">{impMsg}</div>}
+        {impErr && <div className="qt-err">{impErr}</div>}
+      </div>
     </div>
   )
 }

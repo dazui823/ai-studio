@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { QuoteRecord } from '../../main/services/quote.service'
+import { QUOTE_CATEGORIES, guessQuoteCategory } from '../../main/services/quote.category'
 import LedgerPanel from './LedgerPanel'
 
 function todayStr(): string {
@@ -25,6 +26,7 @@ interface LatestRow {
 interface GroupRow {
   key: string
   name: string
+  category: string
   unit: string
   spec: string
   /** 每家供货商的最新一条，按价格从低到高 */
@@ -37,6 +39,7 @@ interface GroupRow {
 interface Draft {
   id?: string
   name: string
+  category: string
   unit: string
   spec: string
   supplier: string
@@ -49,6 +52,7 @@ interface Draft {
 function blankDraft(): Draft {
   return {
     name: '',
+    category: '',
     unit: '',
     spec: '',
     supplier: '',
@@ -59,9 +63,21 @@ function blankDraft(): Draft {
   }
 }
 
+/** 品类小标签，九类各一个色，扫一眼能分清哪堆是哪堆 */
+function CatTag({ cat }: { cat: string }) {
+  if (!cat) return <span className="qt-cat qt-cat-none">未分类</span>
+  return (
+    <span className="qt-cat" data-qcat={cat}>
+      {cat}
+    </span>
+  )
+}
+
 export default function QuotePanel() {
   const [items, setItems] = useState<QuoteRecord[]>([])
   const [kw, setKw] = useState('')
+  /** 品类筛选，空串＝全部 */
+  const [cat, setCat] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -128,9 +144,14 @@ export default function QuotePanel() {
       latest.sort((a, b) => a.price - b.price)
 
       const prices = latest.map((x) => x.price)
+      // 同品名改过品类的话，以最近录的那条为准
+      const newest = list.reduce((a, b) =>
+        a.date === b.date ? (a.updatedAt > b.updatedAt ? a : b) : a.date > b.date ? a : b
+      )
       rows.push({
         key,
         name: list[0].name,
+        category: newest.category || guessQuoteCategory(newest.name),
         unit: list[0].unit,
         spec: list[0].spec,
         latest,
@@ -145,39 +166,55 @@ export default function QuotePanel() {
 
   const shownGroups = useMemo(() => {
     const k = kw.trim()
-    if (!k) return groups
-    return groups.filter(
-      (g) =>
+    const catMatch = (c: string): boolean =>
+      !cat || (cat === '__none' ? !c : c === cat)
+    return groups.filter((g) => {
+      if (!catMatch(g.category)) return false
+      if (!k) return true
+      return (
         g.name.includes(k) ||
+        g.category.includes(k) ||
         g.unit.includes(k) ||
         g.spec.includes(k) ||
         g.latest.some((x) => x.supplier.includes(k))
-    )
-  }, [groups, kw])
+      )
+    })
+  }, [groups, kw, cat])
 
   const stats = useMemo(() => {
     const monthKey = todayStr().slice(0, 7)
     const suppliers = new Set(items.map((i) => i.supplier))
     const monthCount = items.filter((i) => i.date.startsWith(monthKey)).length
     const diffGroups = groups.filter((g) => g.max > g.min).length
+    const uncat = groups.filter((g) => !g.category).length
     return {
       names: groups.length,
       suppliers: suppliers.size,
       monthCount,
-      diffGroups
+      diffGroups,
+      uncat
     }
   }, [items, groups])
 
   const detail = useMemo(() => {
     const k = kw.trim()
+    const catMatch = (c: string): boolean =>
+      !cat || (cat === '__none' ? !c : c === cat)
     return items
-      .filter(
-        (i) =>
-          !k || i.name.includes(k) || i.unit.includes(k) || i.spec.includes(k) || i.supplier.includes(k)
-      )
+      .filter((i) => {
+        if (!catMatch(i.category || guessQuoteCategory(i.name))) return false
+        return (
+          !k ||
+          i.name.includes(k) ||
+          (i.category || '').includes(k) ||
+          i.unit.includes(k) ||
+          i.spec.includes(k) ||
+          i.supplier.includes(k)
+        )
+      })
       .slice()
       .sort((a, b) => (a.date === b.date ? b.updatedAt - a.updatedAt : b.date.localeCompare(a.date)))
-  }, [items, kw])
+  }, [items, kw, cat])
 
   const openNew = (): void => {
     setError('')
@@ -189,6 +226,7 @@ export default function QuotePanel() {
     setDraft({
       id: q.id,
       name: q.name,
+      category: q.category || guessQuoteCategory(q.name),
       unit: q.unit,
       spec: q.spec,
       supplier: q.supplier,
@@ -256,6 +294,7 @@ export default function QuotePanel() {
       const next = await window.quoteApi.save({
         id: draft.id,
         name,
+        category: draft.category || guessQuoteCategory(name),
         unit,
         spec,
         supplier,
@@ -289,6 +328,20 @@ export default function QuotePanel() {
           </p>
         </div>
         <div className="ent-actions">
+          <select
+            className="qt-cat-filter"
+            value={cat}
+            onChange={(e) => setCat(e.target.value)}
+            title="按食材品类筛"
+          >
+            <option value="">全部品类</option>
+            {QUOTE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+            <option value="__none">未分类</option>
+          </select>
           <input
             className="qt-search"
             placeholder="搜品名、规格或供货商"
@@ -322,6 +375,11 @@ export default function QuotePanel() {
           <strong>{stats.diffGroups}</strong>
           <em>个品名有高低价</em>
         </div>
+        <div className={`pur-stat${stats.uncat > 0 ? ' pur-stat-warn' : ''}`}>
+          <span>未分类</span>
+          <strong>{stats.uncat}</strong>
+          <em>个品名</em>
+        </div>
       </div>
 
       <section className="sl-sec">
@@ -334,18 +392,20 @@ export default function QuotePanel() {
         <div className="ent-table-wrap qt-wrap">
           <table className="ent-table qt-table">
             <colgroup>
-              <col style={{ width: 140 }} />
-              <col style={{ width: 68 }} />
-              <col style={{ width: 100 }} />
-              <col style={{ width: 300 }} />
+              <col style={{ width: 130 }} />
+              <col style={{ width: 84 }} />
+              <col style={{ width: 58 }} />
               <col style={{ width: 88 }} />
-              <col style={{ width: 88 }} />
-              <col style={{ width: 88 }} />
+              <col style={{ width: 250 }} />
+              <col style={{ width: 78 }} />
+              <col style={{ width: 78 }} />
+              <col style={{ width: 78 }} />
               <col />
             </colgroup>
             <thead>
               <tr>
                 <th>品名</th>
+                <th>品类</th>
                 <th>单位</th>
                 <th>规格</th>
                 <th>各家报价（从低到高）</th>
@@ -358,7 +418,7 @@ export default function QuotePanel() {
             <tbody>
               {shownGroups.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="pur-empty">
+                  <td colSpan={9} className="pur-empty">
                     没搜到。换个词，或者点右上角「＋ 记一笔报价」。
                   </td>
                 </tr>
@@ -366,6 +426,9 @@ export default function QuotePanel() {
               {shownGroups.map((g) => (
                 <tr key={g.key}>
                   <td className="pur-name">{g.name}</td>
+                  <td>
+                    <CatTag cat={g.category} />
+                  </td>
                   <td>{g.unit || '—'}</td>
                   <td>{g.spec || '—'}</td>
                   <td>
@@ -415,20 +478,22 @@ export default function QuotePanel() {
         <div className="ent-table-wrap qt-wrap qt-wrap-detail">
           <table className="ent-table qt-table">
             <colgroup>
-              <col style={{ width: 104 }} />
-              <col style={{ width: 130 }} />
-              <col style={{ width: 72 }} />
-              <col style={{ width: 100 }} />
-              <col style={{ width: 110 }} />
-              <col style={{ width: 96 }} />
-              <col style={{ width: 78 }} />
-              <col />
+              <col style={{ width: 92 }} />
               <col style={{ width: 120 }} />
+              <col style={{ width: 84 }} />
+              <col style={{ width: 58 }} />
+              <col style={{ width: 88 }} />
+              <col style={{ width: 92 }} />
+              <col style={{ width: 78 }} />
+              <col style={{ width: 62 }} />
+              <col />
+              <col style={{ width: 110 }} />
             </colgroup>
             <thead>
               <tr>
                 <th>报价日</th>
                 <th>品名</th>
+                <th>品类</th>
                 <th>单位</th>
                 <th>规格</th>
                 <th>供货商</th>
@@ -441,7 +506,7 @@ export default function QuotePanel() {
             <tbody>
               {detail.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="pur-empty">
+                  <td colSpan={10} className="pur-empty">
                     还没有报价记录。
                   </td>
                 </tr>
@@ -450,6 +515,9 @@ export default function QuotePanel() {
                 <tr key={q.id}>
                   <td>{q.date}</td>
                   <td className="pur-name">{q.name}</td>
+                  <td>
+                    <CatTag cat={q.category || guessQuoteCategory(q.name)} />
+                  </td>
                   <td>{q.unit || '—'}</td>
                   <td>{q.spec || '—'}</td>
                   <td>{q.supplier}</td>
@@ -482,9 +550,33 @@ export default function QuotePanel() {
                 <span>品名</span>
                 <input
                   value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    // 品类没手动改过就跟着品名自动猜，改过就尊重手选的
+                    const oldGuess = guessQuoteCategory(draft.name)
+                    const auto = !draft.category || draft.category === oldGuess
+                    setDraft({
+                      ...draft,
+                      name: v,
+                      category: auto ? guessQuoteCategory(v) : draft.category
+                    })
+                  }}
                   placeholder="五花肉"
                 />
+              </label>
+              <label className="qt-field">
+                <span>品类</span>
+                <select
+                  value={draft.category}
+                  onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+                >
+                  <option value="">未分类</option>
+                  {QUOTE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="qt-field">
                 <span>单位</span>

@@ -40,6 +40,7 @@ import type {
 import type { EmployeeInput, SalaryData } from '../main/services/salary.service'
 import type { SalaryParams } from '../main/services/salary.calc'
 import type { QuoteData, QuoteInput } from '../main/services/quote.service'
+import type { ComboData, ComboInput } from '../main/services/combo.service'
 import type { DishData, DishInput } from '../main/services/dish.service'
 import type { StockViewPayload, StockCountInput } from '../main/services/stock.service'
 import type { SalesView } from '../main/services/sales.service'
@@ -279,6 +280,30 @@ contextBridge.exposeInMainWorld('workbookApi', {
     }>
 })
 
+contextBridge.exposeInMainWorld('dishImportApi', {
+  preview: () =>
+    ipcRenderer.invoke('dish:import:preview') as Promise<{
+      ok: boolean
+      canceled?: boolean
+      file?: string
+      sheet?: string
+      total: number
+      lines: number
+      warnings: string[]
+      error?: string
+    }>,
+  run: (file: string) =>
+    ipcRenderer.invoke('dish:import:run', file) as Promise<{
+      ok: boolean
+      file?: string
+      sheet?: string
+      total: number
+      lines: number
+      warnings: string[]
+      error?: string
+    }>
+})
+
 contextBridge.exposeInMainWorld('expenseApi', {
   preview: (month: string) => ipcRenderer.invoke('expense:preview', month) as Promise<ExpensePreview>,
   commit: (decisions: ExpenseDecision[]) =>
@@ -312,6 +337,13 @@ contextBridge.exposeInMainWorld('quoteApi', {
   reset: () => ipcRenderer.invoke('quote:reset') as Promise<QuoteData>,
   pin: (name: string, unit: string, supplier: string) =>
     ipcRenderer.invoke('quote:pin', name, unit, supplier) as Promise<QuoteData>
+})
+
+contextBridge.exposeInMainWorld('comboApi', {
+  get: () => ipcRenderer.invoke('combo:get') as Promise<ComboData>,
+  save: (input: ComboInput) => ipcRenderer.invoke('combo:save', input) as Promise<ComboData>,
+  remove: (id: string) => ipcRenderer.invoke('combo:delete', id) as Promise<ComboData>,
+  reset: () => ipcRenderer.invoke('combo:reset') as Promise<ComboData>
 })
 
 contextBridge.exposeInMainWorld('dishApi', {
