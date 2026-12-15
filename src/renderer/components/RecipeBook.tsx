@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { DishItem } from '../../main/services/dish.service'
 import type { QuoteRecord } from '../../main/services/quote.service'
 import type { DishCost, MarginLevel } from '../../main/services/dish.calc'
@@ -11,6 +11,7 @@ import {
   priceKey,
   ruleOf
 } from '../../main/services/dish.calc'
+import { pyOf } from './ingredient-pinyin'
 
 function money(n: number): string {
   return n.toFixed(2)
@@ -61,6 +62,176 @@ function blankDraft(): Draft {
   }
 }
 
+/** 一条可选的原料：key 是「品名|单位」，跟 quote 的 priceKey 一致 */
+interface IngredientOption {
+  key: string
+  name: string
+  unit: string
+  price: number
+  sup: string
+  date: string
+  /** 品名首字母，打 pg 能搜到排骨 */
+  py: string
+}
+
+const PICK_LIMIT = 60
+
+/**
+ * 两种搜法：
+ * - 打汉字，「排」→ 排骨、羊排（开头命中排前面）
+ * - 打字母，「pg」→ 排骨（首字母连着打，不管中间有没有符号）
+ */
+function filterOptions(list: IngredientOption[], q: string): IngredientOption[] {
+  const k = q.trim()
+  if (!k) return list
+  const latin = /^[a-z]{1,6}$/i.test(k)
+  const low = k.toLowerCase()
+  const head: IngredientOption[] = []
+  const mid: IngredientOption[] = []
+  for (const o of list) {
+    if (latin) {
+      if (o.py.startsWith(low)) head.push(o)
+      else if (o.py.includes(low)) mid.push(o)
+    } else {
+      if (o.name.startsWith(k)) head.push(o)
+      else if (o.name.includes(k)) mid.push(o)
+    }
+  }
+  return head.concat(mid)
+}
+
+/**
+ * 能打字的原料选择器。
+ * 原来的原生 <select> 塞了 231 个 option，滚轮翻半天找不到「孜然」。
+ */
+function IngredientPicker({
+  options,
+  value,
+  onPick,
+  autoFocus
+}: {
+  options: IngredientOption[]
+  value: string
+  onPick: (key: string) => void
+  autoFocus?: boolean
+}) {
+  const picked = options.find((o) => o.key === value)
+  const [q, setQ] = useState('')
+  // 浮层里一打开就把候选摆出来，别等聚焦事件——挂载时 focus() 有时抢不到，框里空着更懵
+  const [open, setOpen] = useState(!!autoFocus)
+  const [active, setActive] = useState(0)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const list = useMemo(() => filterOptions(options, q), [options, q])
+  const shown = list.slice(0, PICK_LIMIT)
+
+  // 点别处就收起来，别赖在屏幕上
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent): void => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus()
+  }, [autoFocus])
+
+  const choose = (o: IngredientOption): void => {
+    onPick(o.key)
+    setOpen(false)
+    setQ('')
+    inputRef.current?.blur()
+  }
+
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setOpen(true)
+      setActive((i) => Math.min(i + 1, shown.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActive((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter') {
+      if (open && shown[active]) {
+        e.preventDefault()
+        choose(shown[active])
+      }
+    } else if (e.key === 'Escape') {
+      setOpen(false)
+      setQ('')
+    }
+  }
+
+  return (
+    <div className="ds-pick" ref={boxRef}>
+      <input
+        ref={inputRef}
+        className="ds-pick-in"
+        value={open ? q : picked ? picked.name : ''}
+        placeholder={
+          picked
+            ? `${picked.name}（${picked.unit}）· ${money(picked.price)}`
+            : '搜食材：打汉字「排骨」，或拼音首字母 pg'
+        }
+        onFocus={() => {
+          setOpen(true)
+          setQ('')
+          setActive(0)
+        }}
+        onChange={(e) => {
+          setQ(e.target.value)
+          setOpen(true)
+          setActive(0)
+        }}
+        onKeyDown={onKey}
+      />
+      {picked && !open && (
+        <span className="ds-pick-tag">
+          {picked.unit} · {money(picked.price)}
+          {picked.sup ? ` · ${picked.sup}` : ''}
+        </span>
+      )}
+      {open && (
+        <div className="ds-pick-pop">
+          {shown.length === 0 && (
+            <div className="ds-pick-empty">
+              没这个名。先去「食材报价表」记一笔，或者换个说法搜
+            </div>
+          )}
+          {shown.map((o, i) => (
+            <button
+              key={o.key}
+              type="button"
+              className={`ds-pick-row${i === active ? ' ds-pick-on' : ''}${
+                o.key === value ? ' ds-pick-cur' : ''
+              }`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(o)}
+              onMouseEnter={() => setActive(i)}
+            >
+              <b>{o.name}</b>
+              <em>{o.unit || '—'}</em>
+              <span>{money(o.price)}</span>
+              <i>
+                {o.sup} {o.date.slice(5)}
+              </i>
+            </button>
+          ))}
+          {list.length > PICK_LIMIT && (
+            <div className="ds-pick-more">
+              还有 {list.length - PICK_LIMIT} 条，再多打一个字缩小
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function RecipeBook() {
   const [dishes, setDishes] = useState<DishItem[]>([])
   const [quotes, setQuotes] = useState<QuoteRecord[]>([])
@@ -73,6 +244,14 @@ export default function RecipeBook() {
   const [impBusy, setImpBusy] = useState(false)
   const [impMsg, setImpMsg] = useState('')
   const [impErr, setImpErr] = useState('')
+  /** 表格里就地加主料的小浮层：钉在哪个格、屏幕上什么位置 */
+  const [quick, setQuick] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [quickKey, setQuickKey] = useState('')
+  const [quickQty, setQuickQty] = useState('')
+  const [quickBusy, setQuickBusy] = useState(false)
+  const [quickErr, setQuickErr] = useState('')
+  const quickBoxRef = useRef<HTMLDivElement>(null)
+  const quickWrapRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     void window.dishApi.get().then((d) => setDishes(d.items))
@@ -117,20 +296,23 @@ export default function RecipeBook() {
 
   const priceMap = useMemo(() => latestPriceMap(quotes, pinned), [quotes, pinned])
 
-  const options = useMemo(() => {
-    const seen = new Map<string, { key: string; label: string }>()
+  const options = useMemo<IngredientOption[]>(() => {
+    const seen = new Map<string, IngredientOption>()
     for (const q of quotes) {
       const k = priceKey(q.name, q.unit)
       if (seen.has(k)) continue
       const hit = priceMap.get(k)
       seen.set(k, {
         key: k,
-        label: `${q.name}（${q.unit || '—'}）· ${money(hit ? hit.price : q.price)}${
-          hit ? ` · ${hit.supplier} ${hit.date.slice(5)}` : ''
-        }`
+        name: q.name,
+        unit: q.unit || '',
+        price: hit ? hit.price : q.price,
+        sup: hit ? hit.supplier : '',
+        date: hit ? hit.date : q.date,
+        py: pyOf(q.name)
       })
     }
-    return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label, 'zh'))
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh'))
   }, [quotes, priceMap])
 
   const costs = useMemo(() => {
@@ -320,6 +502,112 @@ export default function RecipeBook() {
 
   const cellMoney = (n: number): string => money(n)
 
+  /** 按「＋」按钮的位置算出浮层该钉在哪；下面放不下就翻到格子上面 */
+  const pinQuick = (el: HTMLElement): { x: number; y: number } | null => {
+    const r = el.getBoundingClientRect()
+    if (r.bottom < 0 || r.top > window.innerHeight) return null
+    const w = 340
+    const estH = 360
+    const x = Math.max(12, Math.min(r.left, window.innerWidth - w - 16))
+    const below = r.bottom + 6
+    const y =
+      below + estH > window.innerHeight && r.top - estH > 0
+        ? Math.max(8, r.top - estH - 6)
+        : below
+    return { x, y }
+  }
+
+  /** 表格里点「＋」：浮层贴着那个格子弹出来 */
+  const openQuick = (e: React.MouseEvent<HTMLElement>, id: string): void => {
+    e.stopPropagation()
+    const p = pinQuick(e.currentTarget as HTMLElement)
+    if (!p) return
+    setQuick({ id, x: p.x, y: p.y })
+    setQuickKey('')
+    setQuickQty('')
+    setQuickErr('')
+  }
+
+  // 页面滚的时候让浮层跟着格子上上下下；格子上出视口才收掉。
+  // 浮层自己滚候选列表不算——之前一刀切收掉，列表一翻就没了。
+  // 不用 rAF 节流：窗口不在前台时 rAF 会被浏览器挂起，位置就不跟了。
+  useEffect(() => {
+    if (!quick) return
+    const track = (): void => {
+      const el = document.querySelector(`[data-quick-id="${quick.id}"]`) as HTMLElement | null
+      if (!el) {
+        setQuick(null)
+        return
+      }
+      const p = pinQuick(el)
+      if (!p) {
+        setQuick(null)
+        return
+      }
+      setQuick((prev) =>
+        prev && (prev.x !== p.x || prev.y !== p.y) ? { ...prev, x: p.x, y: p.y } : prev
+      )
+    }
+    const onScroll = (e: Event): void => {
+      if (e.target instanceof Node && quickBoxRef.current?.contains(e.target)) return
+      track()
+    }
+    // scroll 不冒泡，光挂 window 收不到表格容器里的滚动，得连容器一起挂
+    const wrap = quickWrapRef.current
+    document.addEventListener('scroll', onScroll, true)
+    wrap?.addEventListener('scroll', track)
+    window.addEventListener('resize', track)
+    return () => {
+      document.removeEventListener('scroll', onScroll, true)
+      wrap?.removeEventListener('scroll', track)
+      window.removeEventListener('resize', track)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quick?.id])
+
+  /** 就地存一条主料：同一品名同一单位已经有过的，改用量而不是再加一条，免得重复计成本 */
+  const saveQuick = async (): Promise<void> => {
+    if (!quick) return
+    const d = dishes.find((x) => x.id === quick.id)
+    if (!d) return
+    if (!quickKey) {
+      setQuickErr('先搜一样食材')
+      return
+    }
+    const qty = Number(quickQty)
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setQuickErr('用量填个正数')
+      return
+    }
+    const [product, unit] = quickKey.split('|')
+    const hit = d.lines.findIndex((l) => l.product === product && l.unit === unit)
+    const lines =
+      hit >= 0
+        ? d.lines.map((l, i) => (i === hit ? { ...l, qty } : l))
+        : [...d.lines, { product, unit, qty }]
+
+    setQuickBusy(true)
+    setQuickErr('')
+    try {
+      const next = await window.dishApi.save({
+        id: d.id,
+        name: d.name,
+        category: d.category,
+        price: d.price,
+        auxCost: d.auxCost,
+        seasoningCost: d.seasoningCost,
+        fuelCost: d.fuelCost,
+        lines
+      })
+      setDishes(next.items)
+      setQuick(null)
+    } catch (e) {
+      setQuickErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setQuickBusy(false)
+    }
+  }
+
   return (
     <div className="ds-page">
       <div className="ent-head">
@@ -373,7 +661,7 @@ export default function RecipeBook() {
           <h3>菜品清单</h3>
           <span className="sl-sec-hint">主料按报价算，辅料／调料／燃料是品类粗算，点「明细」看每样怎么来的</span>
         </div>
-        <div className="ent-table-wrap qt-wrap">
+        <div className="ent-table-wrap qt-wrap" ref={quickWrapRef}>
           <table className="ent-table qt-table ds-table">
             <colgroup>
               <col style={{ width: 66 }} />
@@ -425,7 +713,8 @@ export default function RecipeBook() {
                       <td className="pur-num">{money(d.price)}</td>
                       <td className="ds-cell">
                         <div className="ds-mini">
-                          {c && c.lines.length > 0 ? (
+                          {c &&
+                            c.lines.length > 0 &&
                             c.lines.map((l, i) => (
                               <button
                                 key={i}
@@ -438,10 +727,15 @@ export default function RecipeBook() {
                                 {l.product} {l.qty}
                                 {l.unit}
                               </button>
-                            ))
-                          ) : (
-                            <span className="ds-none">—</span>
-                          )}
+                            ))}
+                          <button
+                            className="ds-mini-add"
+                            data-quick-id={d.id}
+                            title="就在这加一样主料"
+                            onClick={(e) => openQuick(e, d.id)}
+                          >
+                            ＋
+                          </button>
                         </div>
                       </td>
                       <td className="pur-num">{c ? cellMoney(c.auxCost) : '—'}</td>
@@ -546,6 +840,48 @@ export default function RecipeBook() {
         </div>
       </section>
 
+      {quick && (
+        <div className="ds-quick" ref={quickBoxRef} style={{ left: quick.x, top: quick.y }}>
+          <div className="ds-quick-h">
+            <b>{dishes.find((x) => x.id === quick.id)?.name ?? ''}</b>
+            <button className="ds-x" onClick={() => setQuick(null)}>
+              ×
+            </button>
+          </div>
+          <IngredientPicker
+            options={options}
+            value={quickKey}
+            onPick={(k) => setQuickKey(k)}
+            autoFocus
+          />
+          <div className="ds-quick-f">
+            <input
+              className="ds-line-qty"
+              type="number"
+              min={0}
+              step={0.01}
+              placeholder="用量"
+              value={quickQty}
+              onChange={(e) => setQuickQty(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void saveQuick()
+              }}
+            />
+            <span className="ds-line-unit">
+              {quickKey ? quickKey.split('|')[1] || '—' : '单位'}
+            </span>
+            <button
+              className="btn btn-primary btn-xs"
+              onClick={() => void saveQuick()}
+              disabled={quickBusy}
+            >
+              {quickBusy ? '存…' : '存'}
+            </button>
+          </div>
+          {quickErr && <p className="qt-err">{quickErr}</p>}
+        </div>
+      )}
+
       {draft && (
         <div className="ds-mask" onClick={() => !busy && setDraft(null)}>
           <div className="ds-modal" onClick={(e) => e.stopPropagation()}>
@@ -598,18 +934,11 @@ export default function RecipeBook() {
                 </div>
                 {draft.lines.map((l, i) => (
                   <div className="ds-line" key={i}>
-                    <select
-                      className="ds-line-sel"
+                    <IngredientPicker
+                      options={options}
                       value={l.key}
-                      onChange={(e) => setLine(i, { key: e.target.value })}
-                    >
-                      <option value="">选主料…</option>
-                      {options.map((o) => (
-                        <option key={o.key} value={o.key}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
+                      onPick={(k) => setLine(i, { key: k })}
+                    />
                     <input
                       className="ds-line-qty"
                       type="number"

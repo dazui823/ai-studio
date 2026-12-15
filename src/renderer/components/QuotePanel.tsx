@@ -13,6 +13,108 @@ function money(n: number): string {
   return n.toFixed(2)
 }
 
+/**
+ * 整件 / 整箱报价折成最小单位。
+ * 「100 元/件」+ 规格「20包/件」→ 5.00 元/包。
+ * 规格没写清一箱几包就返回 null，不硬猜。
+ */
+function splitPack(
+  price: number,
+  unit: string,
+  spec: string
+): { unit: string; count: number; price: number } | null {
+  const u = unit.trim()
+  if (u !== '件' && u !== '箱') return null
+  const m = spec.match(
+    /(\d+(?:\.\d+)?)\s*(斤|公斤|kg|克|袋|包|瓶|盒|桶|罐|个|条|只|板|根|把|盘|捆|份)\s*[/／]\s*(?:件|箱)/
+  )
+  if (!m) return null
+  const count = Number(m[1])
+  if (!Number.isFinite(count) || count <= 1) return null
+  return { unit: m[2], count, price: Number((price / count).toFixed(2)) }
+}
+
+/** 一行串拆出来的字段，没认出来的零碎塞 note */
+interface ParsedLine {
+  name: string
+  supplier: string
+  spec: string
+  unit: string
+  price: string
+  note: string
+  /** 一条都没认出来时提醒用 */
+  hit: boolean
+}
+
+const PACK_UNITS = '件|箱|袋|桶|盒|提|板|捆|包'
+const MIN_UNITS = '斤|公斤|kg|克|袋|包|瓶|盒|桶|罐|个|条|只|板|根|把|盘|捆|份|L|ml|提'
+
+/**
+ * 「40/50大虾  叶子  24斤/件  420元」→ 拆成五栏。
+ * 老板一条一条敲太慢，干脆让他把这行原样贴进来。
+ * 认不出就不猜，「40/50大虾」里的斜杠不能被当成包装。
+ */
+function parseLine(raw: string, suppliers: string[]): ParsedLine {
+  const out: ParsedLine = {
+    name: '',
+    supplier: '',
+    spec: '',
+    unit: '',
+    price: '',
+    note: '',
+    hit: false
+  }
+  const left: string[] = []
+  for (const tk of raw.split(/[\s,，、;；\t]+/).filter(Boolean)) {
+    // 420 / 420元 / ￥420
+    const pm = tk.match(/^[¥￥]?(\d+(?:\.\d+)?)\s*元?$/)
+    if (pm && !out.price) {
+      out.price = pm[1]
+      out.hit = true
+      continue
+    }
+    // 24斤/件 → 规格 + 单位=件（后面 splitPack 会自动折成 17.50 元/斤）
+    const sm = new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(${MIN_UNITS})\\s*[/／]\\s*(${PACK_UNITS})$`, 'i')
+    const m = tk.match(sm)
+    if (m && !out.spec) {
+      out.spec = tk
+      out.unit = m[3]
+      out.hit = true
+      continue
+    }
+    // 25kg / 20L 这种光有容量的，也算规格
+    if (!out.spec && /^\d+(?:\.\d+)?\s*(kg|L|ml|克)$/i.test(tk)) {
+      out.spec = tk
+      out.hit = true
+      continue
+    }
+    // 单个单位字：斤 / 件 / 箱
+    if (
+      !out.unit &&
+      new RegExp(`^(?:${MIN_UNITS}|${PACK_UNITS})$`, 'i').test(tk) &&
+      !out.name
+    ) {
+      out.unit = tk
+      out.hit = true
+      continue
+    }
+    // 已知供货商
+    if (!out.supplier && suppliers.includes(tk)) {
+      out.supplier = tk
+      out.hit = true
+      continue
+    }
+    left.push(tk)
+  }
+  // 剩下的：第一个当品名（缩写也留着，别把人写的东西吃掉），其余进备注
+  if (left.length) {
+    out.name = left[0]
+    out.hit = true
+    if (left.length > 1) out.note = left.slice(1).join(' ')
+  }
+  return out
+}
+
 interface LatestRow {
   supplier: string
   price: number
@@ -34,6 +136,8 @@ interface GroupRow {
   min: number
   max: number
   lastDate: string
+  /** 最新那一次报价里最便宜的一家：看「现在什么价」，跟最低/最高（整段历史）不是一回事 */
+  fresh: { supplier: string; price: number; count: number }
 }
 
 interface Draft {
@@ -47,6 +151,8 @@ interface Draft {
   date: string
   freight: boolean
   note: string
+  /** 整件价要不要折成最小单位再存。默认折 */
+  packSplit: boolean
 }
 
 function blankDraft(): Draft {
@@ -59,7 +165,8 @@ function blankDraft(): Draft {
     price: '',
     date: todayStr(),
     freight: false,
-    note: ''
+    note: '',
+    packSplit: true
   }
 }
 
@@ -78,7 +185,12 @@ export default function QuotePanel() {
   const [kw, setKw] = useState('')
   /** 品类筛选，空串＝全部 */
   const [cat, setCat] = useState('')
+  /** 供货商筛选，空串＝全部 */
+  const [sup, setSup] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
+  /** 弹窗顶上那行「40/50大虾 叶子 24斤/件 420」 */
+  const [quick, setQuick] = useState('')
+  const [quickMsg, setQuickMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   /** 品名|单位 → 固定从哪家进。取价先认这个，没钉才比价取最低 */
@@ -105,12 +217,14 @@ export default function QuotePanel() {
     }
   }
 
-  /** 按「品名 + 规格」成组，每组里每个供货商只留最新一条，用来比价 */
+  /** 按「品名 + 单位」成组，每组里每个供货商只留最新一条，用来比价 */
   const groups = useMemo<GroupRow[]>(() => {
     const byKey = new Map<string, QuoteRecord[]>()
     for (const q of items) {
-      // 单位不同就不能直接比：100 元/件 和 100 元/斤 是两码事
-      const k = `${q.name}|${q.unit}|${q.spec}`
+      // 单位不同就不能直接比：100 元/件 和 100 元/斤 是两码事。
+      // 规格不再参与分组——整件价已经被折成最小单位了，规格只作展示，
+      // 不然「20包/件」和「散装」永远凑不到一组，比价表等于白做。
+      const k = `${q.name}|${q.unit}`
       const arr = byKey.get(k)
       if (arr) arr.push(q)
       else byKey.set(k, [q])
@@ -148,16 +262,23 @@ export default function QuotePanel() {
       const newest = list.reduce((a, b) =>
         a.date === b.date ? (a.updatedAt > b.updatedAt ? a : b) : a.date > b.date ? a : b
       )
+      // 一组里可能并存「20包/件」「散装」几种规格，摊开展示，超过 3 种就写个总数
+      const specSet = [...new Set(list.map((q) => q.spec).filter(Boolean))]
+      const lastDate = latest.reduce((m, x) => (x.date > m ? x.date : m), '')
+      // 最新那一天，每家只算一条（同一家当天记两笔只认后一笔），再挑最便宜的，代表「现在拿货价」
+      const sameDay = latest.filter((x) => x.date === lastDate)
+      const low = sameDay.reduce((a, b) => (b.price < a.price ? b : a), sameDay[0])
       rows.push({
         key,
         name: list[0].name,
         category: newest.category || guessQuoteCategory(newest.name),
         unit: list[0].unit,
-        spec: list[0].spec,
+        spec: specSet.length === 0 ? '' : specSet.length <= 3 ? specSet.join(' / ') : `${specSet[0]} 等 ${specSet.length} 种`,
         latest,
         min: Math.min(...prices),
         max: Math.max(...prices),
-        lastDate: latest.reduce((m, x) => (x.date > m ? x.date : m), '')
+        lastDate,
+        fresh: { supplier: low.supplier, price: low.price, count: sameDay.length }
       })
     }
     rows.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
@@ -170,6 +291,8 @@ export default function QuotePanel() {
       !cat || (cat === '__none' ? !c : c === cat)
     return groups.filter((g) => {
       if (!catMatch(g.category)) return false
+      // 选了供货商就只留这家报过的品名，但「各家报价」那列照旧显示别家，方便当场比
+      if (sup && !g.latest.some((x) => x.supplier === sup)) return false
       if (!k) return true
       return (
         g.name.includes(k) ||
@@ -179,7 +302,7 @@ export default function QuotePanel() {
         g.latest.some((x) => x.supplier.includes(k))
       )
     })
-  }, [groups, kw, cat])
+  }, [groups, kw, cat, sup])
 
   const stats = useMemo(() => {
     const monthKey = todayStr().slice(0, 7)
@@ -203,6 +326,7 @@ export default function QuotePanel() {
     return items
       .filter((i) => {
         if (!catMatch(i.category || guessQuoteCategory(i.name))) return false
+        if (sup && i.supplier !== sup) return false
         return (
           !k ||
           i.name.includes(k) ||
@@ -214,11 +338,50 @@ export default function QuotePanel() {
       })
       .slice()
       .sort((a, b) => (a.date === b.date ? b.updatedAt - a.updatedAt : b.date.localeCompare(a.date)))
-  }, [items, kw, cat])
+  }, [items, kw, cat, sup])
+
+  /** 筛选下拉用的供货商清单，按拼音排，空名过滤掉 */
+  const supOptions = useMemo(
+    () =>
+      [...new Set(items.map((i) => i.supplier).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'zh')
+      ),
+    [items]
+  )
 
   const openNew = (): void => {
     setError('')
+    setQuick('')
+    setQuickMsg('')
     setDraft(blankDraft())
+  }
+
+  /** 整行拆进表单。缺品名或单价就不硬存，提示他补 */
+  const fillQuick = (): void => {
+    if (!draft) return
+    const raw = quick.trim()
+    if (!raw) return
+    const p = parseLine(raw, supOptions)
+    if (!p.hit) {
+      setQuickMsg('这行没看出东西，按「品名 供货商 规格 价格」排一下')
+      return
+    }
+    const miss: string[] = []
+    if (!p.name && !draft.name) miss.push('品名')
+    if (!p.price && !draft.price) miss.push('单价')
+    setDraft({
+      ...draft,
+      name: p.name || draft.name,
+      category: p.name ? guessQuoteCategory(p.name) : draft.category,
+      unit: p.unit || draft.unit,
+      spec: p.spec || draft.spec,
+      supplier: p.supplier || draft.supplier,
+      price: p.price || draft.price,
+      note: [draft.note, p.note].filter(Boolean).join(' '),
+      packSplit: true
+    })
+    setQuick('')
+    setQuickMsg(miss.length ? `还差${miss.join('、')}，补一下再存` : '拆好了，核对一眼再存')
   }
 
   const openEdit = (q: QuoteRecord): void => {
@@ -233,7 +396,8 @@ export default function QuotePanel() {
       price: String(q.price),
       date: q.date,
       freight: q.freight,
-      note: q.note
+      note: q.note,
+      packSplit: true
     })
   }
 
@@ -252,19 +416,24 @@ export default function QuotePanel() {
     const unit = draft.unit.trim()
     const spec = draft.spec.trim()
 
+    // 整件/整箱的价，按规格折成最小单位再存：100 元/件 ÷ 20包/件 ＝ 5.00 元/包
+    const packed = draft.packSplit ? splitPack(price, unit, spec) : null
+    const saveUnit = packed ? packed.unit : unit
+    const savePrice = packed ? packed.price : price
+
     // 同一家同一天同一个品名已经报过一次价，多半是重复点
     const dup = items.find(
       (q) =>
         q.id !== draft.id &&
         q.name === name &&
-        q.unit === unit &&
+        q.unit === saveUnit &&
         q.spec === spec &&
         q.supplier === supplier &&
         q.date === draft.date
     )
     if (dup) {
       const ok = window.confirm(
-        `「${supplier}」在 ${draft.date} 已经报过 ${name} ${money(dup.price)} 元。\n\n还是要再记一笔 ${money(price)} 元吗？（记两笔会当成两次报价，比价时只认最后一条）`
+        `「${supplier}」在 ${draft.date} 已经报过 ${name} ${money(dup.price)} 元。\n\n还是要再记一笔 ${money(savePrice)} 元吗？（记两笔会当成两次报价，比价时只认最后一条）`
       )
       if (!ok) return
     }
@@ -275,15 +444,16 @@ export default function QuotePanel() {
         (q) =>
           q.id !== draft.id &&
           q.name === name &&
+          q.unit === saveUnit &&
           q.supplier === supplier &&
           q.date < draft.date
       )
       .sort((a, b) => b.date.localeCompare(a.date))[0]
     if (prevSame) {
-      const ratio = price / prevSame.price
+      const ratio = savePrice / prevSame.price
       if (ratio > 1.5 || ratio < 0.67) {
         const ok = window.confirm(
-          `上次 ${prevSame.date} 记的是 ${money(prevSame.price)} 元，这次 ${money(price)} 元，差得有点多。\n\n确认没写错？`
+          `上次 ${prevSame.date} 记的是 ${money(prevSame.price)} 元，这次 ${money(savePrice)} 元，差得有点多。\n\n确认没写错？`
         )
         if (!ok) return
       }
@@ -295,10 +465,10 @@ export default function QuotePanel() {
         id: draft.id,
         name,
         category: draft.category || guessQuoteCategory(name),
-        unit,
+        unit: saveUnit,
         spec,
         supplier,
-        price,
+        price: savePrice,
         date: draft.date,
         freight: draft.freight,
         note: draft.note
@@ -317,6 +487,14 @@ export default function QuotePanel() {
     const next = await window.quoteApi.remove(q.id)
     setItems(next.items)
   }
+
+  /** 弹窗里实时算：这个整件价按规格拆下来是几块钱一个最小单位 */
+  const packPreview = useMemo(() => {
+    if (!draft) return null
+    const p = Number(draft.price)
+    if (!Number.isFinite(p) || p <= 0) return null
+    return splitPack(p, draft.unit, draft.spec)
+  }, [draft])
 
   return (
     <div className="qt-page">
@@ -341,6 +519,19 @@ export default function QuotePanel() {
               </option>
             ))}
             <option value="__none">未分类</option>
+          </select>
+          <select
+            className="qt-cat-filter"
+            value={sup}
+            onChange={(e) => setSup(e.target.value)}
+            title="按供货商筛：只看这家报过的货，右边仍显示别家价"
+          >
+            <option value="">全部供货商</option>
+            {supOptions.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
           <input
             className="qt-search"
@@ -395,12 +586,12 @@ export default function QuotePanel() {
               <col style={{ width: 130 }} />
               <col style={{ width: 84 }} />
               <col style={{ width: 58 }} />
-              <col style={{ width: 88 }} />
-              <col style={{ width: 250 }} />
-              <col style={{ width: 78 }} />
-              <col style={{ width: 78 }} />
-              <col style={{ width: 78 }} />
-              <col />
+              <col style={{ width: 112 }} />
+              <col style={{ width: 240 }} />
+              <col style={{ width: 74 }} />
+              <col style={{ width: 74 }} />
+              <col style={{ width: 74 }} />
+              <col style={{ width: 104 }} />
             </colgroup>
             <thead>
               <tr>
@@ -412,7 +603,7 @@ export default function QuotePanel() {
                 <th>最低</th>
                 <th>最高</th>
                 <th>价差</th>
-                <th>最近报价</th>
+                <th>最新报价</th>
               </tr>
             </thead>
             <tbody>
@@ -462,7 +653,15 @@ export default function QuotePanel() {
                   <td className={`pur-num${g.max > g.min ? ' pur-owe' : ''}`}>
                     {g.max > g.min ? money(Number((g.max - g.min).toFixed(2))) : '—'}
                   </td>
-                  <td className="pur-note">{g.lastDate}</td>
+                  <td
+                    className="qt-fresh"
+                    title={`${g.lastDate} 这天 ${g.fresh.count} 家报了价，最便宜是 ${g.fresh.supplier} ${money(g.fresh.price)}`}
+                  >
+                    <b>{money(g.fresh.price)}</b>
+                    <em>
+                      {g.fresh.supplier} · {g.lastDate.slice(5)}
+                    </em>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -545,6 +744,33 @@ export default function QuotePanel() {
         <div className="ent-mask" onClick={() => !busy && setDraft(null)}>
           <div className="ent-dialog" onClick={(e) => e.stopPropagation()}>
             <h3>{draft.id ? '改这笔报价' : '记一笔报价'}</h3>
+            {!draft.id && (
+              <div className="qt-quick">
+                <input
+                  value={quick}
+                  onChange={(e) => {
+                    setQuick(e.target.value)
+                    setQuickMsg('')
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      fillQuick()
+                    }
+                  }}
+                  placeholder="整行贴进来，回车拆：40/50大虾 叶子 24斤/件 420元"
+                />
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={fillQuick}
+                  disabled={!quick.trim()}
+                >
+                  填进下面
+                </button>
+                {quickMsg && <em className="qt-quick-msg">{quickMsg}</em>}
+              </div>
+            )}
             <div className="qt-form">
               <label className="qt-field">
                 <span>品名</span>
@@ -624,6 +850,22 @@ export default function QuotePanel() {
                   placeholder="13.50"
                 />
               </label>
+              {packPreview && (
+                <label className="qt-field qt-field-wide qt-pack">
+                  <input
+                    type="checkbox"
+                    checked={draft.packSplit}
+                    onChange={(e) => setDraft({ ...draft, packSplit: e.target.checked })}
+                  />
+                  <span>
+                    按最小单位存：<b>{money(packPreview.price)} 元/{packPreview.unit}</b>
+                    <em>
+                      （{money(Number(draft.price))} 元/{draft.unit.trim()} ÷ {packPreview.count}
+                      {packPreview.unit}）
+                    </em>
+                  </span>
+                </label>
+              )}
               <label className="qt-field">
                 <span>报价日</span>
                 <input
