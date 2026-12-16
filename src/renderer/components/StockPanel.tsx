@@ -185,6 +185,12 @@ export default function StockPanel() {
     setData(next)
   }
 
+  const removeStockIn = async (id: string, date: string, supplier: string): Promise<void> => {
+    if (!window.confirm(`删掉 ${date}「${supplier}」这张入库单？账面数量会跟着减。`)) return
+    const next = await window.stockApi.removeIn(id)
+    setData(next)
+  }
+
   if (!data) return <div className="qt-page">正在读库存…</div>
 
   const v = data.view
@@ -196,7 +202,7 @@ export default function StockPanel() {
         <div>
           <h2>库存报表</h2>
           <p className="ent-sub">
-            数一次盘一次件，看手里压了多少钱货、哪些该补了。消耗靠倒挤：期初 ＋ 进货 − 期末。
+            账面数量 = 最近盘点 ＋ 盘点之后进的货。出库没记，所以账面只会偏多，靠下次盘点校正。
           </p>
         </div>
         <div className="ent-actions">
@@ -216,7 +222,7 @@ export default function StockPanel() {
         <div className="pur-stat">
           <span>库存总额</span>
           <strong>{money(v.totalAmount)}</strong>
-          <em>{v.lastCountDate ? `按 ${v.lastCountDate} 盘点折算` : '还没盘过'}</em>
+          <em>按账面数量折价</em>
         </div>
         <div className="pur-stat">
           <span>品项</span>
@@ -274,7 +280,28 @@ export default function StockPanel() {
               想算准就盘全：每样都填真实剩余量，确实一点不剩的才填 0。
             </p>
           ) : (
-            <p className="iv-usage-ok">两张盘点单都盘全了，这个消耗就是准的。</p>
+            <p className="iv-usage-ok">两次盘点单都盘全了，这个消耗就是准的。</p>
+          )}
+
+          {u.qtyLines.length > 0 && (
+            <div className="iv-qty-usage">
+              <div className="iv-qty-usage-h">
+                <b>按品算的数量消耗</b>
+                <span>入库单带品名，这个比金额倒挤准</span>
+              </div>
+              <div className="iv-qty-usage-list">
+                {u.qtyLines.slice(0, 10).map((l) => (
+                  <span key={`${l.product}|${l.unit}`} className="iv-qty-chip">
+                    {l.product}
+                    <b>{l.usageQty}</b>
+                    {l.unit}
+                  </span>
+                ))}
+                {u.qtyLines.length > 10 && (
+                  <span className="iv-qty-more">还有 {u.qtyLines.length - 10} 样</span>
+                )}
+              </div>
+            </div>
           )}
         </div>
       ) : (
@@ -287,26 +314,30 @@ export default function StockPanel() {
         <div className="sl-sec-h">
           <h3>库存清单</h3>
           <span className="sl-sec-hint">
-            数量取每样最近一次盘点，金额按报价表最近一次进价折算。安全线填了才提醒，空着不管。
+            账面数量 = 最近盘点 ＋ 盘点后入库，金额按报价表最近一次进价折算。安全线填了才提醒，空着不管。
           </span>
         </div>
         <div className="ent-table-wrap iv-table-wrap">
           <table className="ent-table iv-table">
             <colgroup>
-              <col style={{ width: 190 }} />
-              <col style={{ width: 60 }} />
-              <col style={{ width: 96 }} />
+              <col style={{ width: 170 }} />
+              <col style={{ width: 50 }} />
               <col style={{ width: 84 }} />
-              <col style={{ width: 100 }} />
               <col style={{ width: 84 }} />
+              <col style={{ width: 88 }} />
+              <col style={{ width: 76 }} />
               <col style={{ width: 92 }} />
+              <col style={{ width: 76 }} />
               <col style={{ width: 84 }} />
+              <col style={{ width: 76 }} />
             </colgroup>
             <thead>
               <tr>
                 <th>品名</th>
                 <th>单位</th>
+                <th>账面数量</th>
                 <th>最近盘点</th>
+                <th>盘点后入库</th>
                 <th>进价</th>
                 <th>库存金额</th>
                 <th>安全线</th>
@@ -317,7 +348,7 @@ export default function StockPanel() {
             <tbody>
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="pur-empty">
+                  <td colSpan={10} className="pur-empty">
                     {rows.length === 0
                       ? '品档是空的。先到「食材报价表」记几条进价，这里会自动生成品档。'
                       : '没搜到。'}
@@ -330,7 +361,13 @@ export default function StockPanel() {
                   <tr key={key} className={r.low ? 'iv-row-low' : undefined}>
                     <td className="pur-name">{r.product}</td>
                     <td>{r.unit || '—'}</td>
-                    <td className="pur-num">{r.qty > 0 ? r.qty : '—'}</td>
+                    <td className="pur-num iv-book">
+                      {r.bookQty > 0 ? r.bookQty : '—'}
+                    </td>
+                    <td className="pur-num">{r.countedQty > 0 ? r.countedQty : '—'}</td>
+                    <td className="pur-num iv-in">
+                      {r.inQty > 0 ? `+${r.inQty}` : '—'}
+                    </td>
                     <td className="pur-num">{r.unitPrice !== null ? money(r.unitPrice) : '—'}</td>
                     <td className="pur-num">{r.missing ? '算不准' : money(r.amount)}</td>
                     <td>
@@ -356,6 +393,70 @@ export default function StockPanel() {
                   </tr>
                 )
               })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="sl-sec">
+        <div className="sl-sec-h">
+          <h3>入库流水</h3>
+          <span className="sl-sec-hint">
+            一张单据一条。账面数量 = 最近盘点 ＋ 盘点之后这些入库；出库没记，所以只会偏多。
+          </span>
+        </div>
+        <div className="ent-table-wrap iv-wrap-auto">
+          <table className="ent-table iv-table-plain">
+            <colgroup>
+              <col style={{ width: 104 }} />
+              <col style={{ width: 200 }} />
+              <col style={{ width: 68 }} />
+              <col style={{ width: 92 }} />
+              <col style={{ width: 76 }} />
+              <col />
+              <col style={{ width: 72 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>入库日</th>
+                <th>供货商</th>
+                <th>品项</th>
+                <th>合计金额</th>
+                <th>来源</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.stockIns.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="pur-empty">
+                    还没有入库单。等「单据识别」做好，拍一张进货单就直接落这儿；着急也可以手动补。
+                  </td>
+                </tr>
+              )}
+              {data.stockIns.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.date}</td>
+                  <td className="pur-name">{r.supplier}</td>
+                  <td className="pur-num">{r.lines.length}</td>
+                  <td className="pur-num">{money(r.amount)}</td>
+                  <td>
+                    <span className={`iv-tag${r.source === '单据' ? ' iv-tag-ok' : ''}`}>
+                      {r.source}
+                    </span>
+                  </td>
+                  <td className="iv-note">{r.note || '—'}</td>
+                  <td>
+                    <button
+                      className="btn btn-ghost btn-xs"
+                      onClick={() => void removeStockIn(r.id, r.date, r.supplier)}
+                    >
+                      删
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

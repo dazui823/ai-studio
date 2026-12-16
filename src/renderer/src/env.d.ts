@@ -41,7 +41,7 @@ import type { EmployeeInput, SalaryData } from '../../main/services/salary.servi
 import type { QuoteData, QuoteDraftState, QuoteInput } from '../../main/services/quote.service'
 import type { ComboData, ComboInput } from '../../main/services/combo.service'
 import type { DishData, DishInput } from '../../main/services/dish.service'
-import type { StockViewPayload, StockCountInput } from '../../main/services/stock.service'
+import type { StockViewPayload, StockCountInput, StockInInput } from '../../main/services/stock.service'
 import type { SalesView } from '../../main/services/sales.service'
 import type { SalaryParams } from '../../main/services/salary.calc'
 
@@ -278,6 +278,8 @@ declare global {
       remove: (id: string) => Promise<StockViewPayload>
       safety: (product: string, unit: string, qty: number) => Promise<StockViewPayload>
       reset: () => Promise<StockViewPayload>
+      saveIn: (input: StockInInput) => Promise<StockViewPayload>
+      removeIn: (id: string) => Promise<StockViewPayload>
     }
     salesApi: {
       view: () => Promise<SalesView>

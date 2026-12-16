@@ -44,9 +44,43 @@ export interface StockCount {
   updatedAt: number
 }
 
+/** 入库单的一行商品。单价 × 数量 = 金额，金额还是认单据上的原数 */
+export interface StockInLine {
+  product: string
+  unit: string
+  qty: number
+  /** 元/单位 */
+  price: number
+  amount: number
+}
+
+/**
+ * 入库单：一次进货的明细（3.1-M21）
+ *
+ * 跟盘点单是两回事：
+ * - 盘点单是「我数了一遍，手里还剩多少」，用于校正
+ * - 入库单是「这天从谁进的、进了多少」，用于正推账面数量
+ * 一张进货单据识别出来就是一条入库单，列表在 stockIns 里按日期倒序。
+ */
+export interface StockInRecord {
+  id: string
+  /** 入库日期 YYYY-MM-DD */
+  date: string
+  supplier: string
+  /** 单据识别 / 手输 */
+  source: '单据' | '手输'
+  lines: StockInLine[]
+  /** 合计金额，不传就按明细加总 */
+  amount: number
+  note: string
+  updatedAt: number
+}
+
 export interface StockData {
   items: StockItem[]
   counts: StockCount[]
+  /** 入库流水，老文件没有这个字段时按空数组处理 */
+  stockIns: StockInRecord[]
   updatedAt: number
 }
 
@@ -57,11 +91,22 @@ export interface StockCountInput {
   note?: string
 }
 
+export interface StockInInput {
+  id?: string
+  date: string
+  supplier: string
+  source?: '单据' | '手输'
+  lines: Array<{ product: string; unit?: string; qty: number; price?: number; amount?: number }>
+  note?: string
+}
+
 export interface StockViewPayload {
   view: StockView
   usage: UsageView | null
   counts: StockCount[]
   items: StockItem[]
+  /** 入库流水，日期倒序 */
+  stockIns: StockInRecord[]
   today: string
   /** 报价表里有多少个品名，零的话整页数字都是空的 */
   quoteKinds: number
@@ -147,7 +192,7 @@ async function seedData(): Promise<StockData> {
     })
   }
 
-  return { items, counts, updatedAt: 0 }
+  return { items, counts, stockIns: [], updatedAt: 0 }
 }
 
 async function dataPath(): Promise<string> {
@@ -159,6 +204,10 @@ async function dataPath(): Promise<string> {
 function num(v: unknown, fallback = 0): number {
   const n = Number(v)
   return Number.isFinite(n) ? n : fallback
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100
 }
 
 function normalize(raw: Partial<StockData> | null | undefined): StockData {
@@ -202,7 +251,42 @@ function normalize(raw: Partial<StockData> | null | undefined): StockData {
     })
   }
 
-  return { items, counts, updatedAt: num(raw?.updatedAt) }
+  // 入库流水：老文件没这个字段，当空数组；单行数据坏了就跳过这一行，不拖垮整页
+  const stockIns: StockInRecord[] = []
+  for (const r of Array.isArray(raw?.stockIns) ? raw.stockIns : []) {
+    if (!r || typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue
+    if (typeof r.supplier !== 'string' || !r.supplier.trim()) continue
+    const lines: StockInLine[] = []
+    for (const l of Array.isArray(r.lines) ? r.lines : []) {
+      if (!l || typeof l.product !== 'string' || !l.product.trim()) continue
+      const qty = round2(num(l.qty))
+      if (qty <= 0) continue
+      const amount = round2(num(l.amount))
+      const price = num(l.price) > 0 ? round2(num(l.price)) : amount > 0 ? round2(amount / qty) : 0
+      lines.push({
+        product: l.product.trim(),
+        unit: typeof l.unit === 'string' ? l.unit.trim() : '',
+        qty,
+        price,
+        amount
+      })
+    }
+    if (lines.length === 0) continue
+    const sum = round2(lines.reduce((s, x) => s + x.amount, 0))
+    stockIns.push({
+      id: typeof r.id === 'string' && r.id ? r.id : `in-${r.date}-${stockIns.length + 1}`,
+      date: r.date,
+      supplier: r.supplier.trim(),
+      source: r.source === '单据' ? '单据' : '手输',
+      lines,
+      // 合计认原数，没有才按明细加总
+      amount: num(r.amount) > 0 ? round2(num(r.amount)) : sum,
+      note: typeof r.note === 'string' ? r.note : '',
+      updatedAt: num(r.updatedAt)
+    })
+  }
+
+  return { items, counts, stockIns, updatedAt: num(raw?.updatedAt) }
 }
 
 async function readRaw(): Promise<StockData> {
@@ -257,15 +341,17 @@ export async function getStockView(): Promise<StockViewPayload> {
 
   const todayStr = today()
   return {
-    view: buildStockView(data.items, data.counts, priceMap, todayStr),
+    view: buildStockView(data.items, data.counts, data.stockIns, priceMap, todayStr),
     usage: buildUsage(
       data.counts,
+      data.stockIns,
       ledger.purchases,
       priceMap,
       data.items.filter((it) => it.product).length
     ),
     counts: data.counts.slice().sort((a, b) => b.date.localeCompare(a.date)),
     items: data.items,
+    stockIns: data.stockIns.slice().sort((a, b) => b.date.localeCompare(a.date)),
     today: todayStr,
     quoteKinds: new Set(quote.items.map((q) => `${q.name}|${q.unit}`)).size
   }
@@ -299,6 +385,78 @@ export function saveStockCount(input: StockCountInput): Promise<StockViewPayload
     })
 
     await writeRaw({ ...data, counts })
+    return await getStockView()
+  })
+}
+
+/**
+ * 存一张入库单。传 id 就是改，不传就是新增。
+ * 合计按明细加总；单价没填就按 金额 ÷ 数量 反算，金额没填就按 单价 × 数量 补。
+ */
+export function saveStockIn(input: StockInInput): Promise<StockViewPayload> {
+  return queued(async () => {
+    const data = await readRaw()
+    const date = (input.date || '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('入库日期得是 2026-12-14 这种格式')
+    const supplier = (input.supplier || '').trim()
+    if (!supplier) throw new Error('供货商不能空着')
+
+    const lines: StockInLine[] = []
+    for (const l of Array.isArray(input.lines) ? input.lines : []) {
+      const product = (l.product || '').trim()
+      if (!product) continue
+      const qty = round2(num(l.qty))
+      if (qty <= 0) continue
+      const amount = round2(num(l.amount))
+      const price = num(l.price) > 0 ? round2(num(l.price)) : amount > 0 ? round2(amount / qty) : 0
+      lines.push({
+        product,
+        unit: (l.unit || '').trim(),
+        qty,
+        price,
+        amount: amount > 0 ? amount : round2(price * qty)
+      })
+    }
+    if (lines.length === 0) throw new Error('一行商品都没有，这张入库单没内容')
+
+    const id = (input.id || '').trim()
+    const list = data.stockIns.slice()
+    const idx = id ? list.findIndex((r) => r.id === id) : -1
+    const record: StockInRecord = {
+      id:
+        idx >= 0
+          ? list[idx].id
+          : `in-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      date,
+      supplier,
+      source: input.source === '单据' ? '单据' : '手输',
+      lines,
+      amount: round2(lines.reduce((s, x) => s + x.amount, 0)),
+      note: typeof input.note === 'string' ? input.note : '',
+      updatedAt: Date.now()
+    }
+    if (idx >= 0) list[idx] = record
+    else list.push(record)
+
+    // 入库出现的新品名自动补进品档，否则这张单的数量在库存清单里看不见
+    const items = data.items.slice()
+    const seen = new Set(items.map((it) => `${it.product}|${it.unit}`))
+    for (const l of lines) {
+      const k = `${l.product}|${l.unit}`
+      if (seen.has(k)) continue
+      seen.add(k)
+      items.push({ product: l.product, unit: l.unit, safetyQty: 0, updatedAt: Date.now() })
+    }
+
+    await writeRaw({ ...data, stockIns: list, items })
+    return await getStockView()
+  })
+}
+
+export function deleteStockIn(id: string): Promise<StockViewPayload> {
+  return queued(async () => {
+    const data = await readRaw()
+    await writeRaw({ ...data, stockIns: data.stockIns.filter((r) => r.id !== id) })
     return await getStockView()
   })
 }
@@ -341,4 +499,6 @@ export function registerStockIpc(): void {
     saveSafetyLine(product, unit, qty)
   )
   ipcMain.handle('stock:reset', async () => resetStock())
+  ipcMain.handle('stock:in:save', async (_e, input: StockInInput) => saveStockIn(input))
+  ipcMain.handle('stock:in:delete', async (_e, id: string) => deleteStockIn(id))
 }
