@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BillDraft, BillItemDraft } from '../../main/services/bill-recognize.service'
+import type { BillCommitResult } from '../../main/services/bill-commit.service'
+import type { PayKind } from '../../main/services/ledger.service'
 
 /**
- * 单据识别页（3.1-M23）
+ * 单据识别页（3.1-M23/M24）
  *
  * 左边单据照片，右边认出来的结果。所有字段都能改——机器只是把打字变成核对。
- * 这一页不写任何账，确认入账留到下一步接。
+ * 核对完勾三处、点确认，一次写进货账 / 报价表 / 库存入库。
  */
 
 const KINDS = ['食材', '酒水', '餐具', '消耗']
@@ -57,6 +59,16 @@ function rowAmount(r: EditRow): number | null {
   return Math.round(p * q * 100) / 100
 }
 
+/** 单价：单据上有就用，没有就用 金额÷数量 */
+function rowPrice(r: EditRow): number | null {
+  const p = num(r.price)
+  if (p !== null && p > 0) return p
+  const a = num(r.amount)
+  const q = num(r.qty)
+  if (a !== null && q !== null && q > 0) return Math.round((a / q) * 100) / 100
+  return null
+}
+
 function money(n: number): string {
   return n.toFixed(2)
 }
@@ -83,6 +95,14 @@ export default function BillPanel() {
   const [totalText, setTotalText] = useState('')
   const [rows, setRows] = useState<EditRow[]>([])
 
+  const [toLedger, setToLedger] = useState(true)
+  const [toQuote, setToQuote] = useState(true)
+  const [toStock, setToStock] = useState(true)
+  const [committing, setCommitting] = useState(false)
+  const [done, setDone] = useState<BillCommitResult | null>(null)
+  /** 这天这家账上已经记了多少（提交前提醒会累加） */
+  const [dayTotal, setDayTotal] = useState(0)
+
   const fileRef = useRef<HTMLInputElement | null>(null)
 
   const sumAmount = useMemo(
@@ -92,6 +112,35 @@ export default function BillPanel() {
   const total = num(totalText)
   const diff = total === null ? 0 : Math.round((sumAmount - total) * 100) / 100
   const hasResult = rows.length > 0 || supplier !== '' || totalText !== ''
+
+  /** 账本会记这个数：合计填了用合计，没填用明细相加 */
+  const goAmount = total === null ? Math.round(sumAmount * 100) / 100 : Math.round(total * 100) / 100
+  const quoteCount = rows.filter((r) => r.name.trim() !== '' && (rowPrice(r) ?? 0) > 0).length
+  const stockCount = rows.filter((r) => r.name.trim() !== '' && (num(r.qty) ?? 0) > 0).length
+
+  useEffect(() => {
+    const s = supplier.trim()
+    if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setDayTotal(0)
+      return
+    }
+    let alive = true
+    window.ledgerApi
+      .get()
+      .then((d) => {
+        if (!alive) return
+        const sum = d.purchases
+          .filter((p) => p.date === date && p.kind === kind && p.supplier === s)
+          .reduce((acc, p) => acc + p.amount, 0)
+        setDayTotal(Math.round(sum * 100) / 100)
+      })
+      .catch(() => {
+        /* 查不到就当没有，别挡人干活 */
+      })
+    return () => {
+      alive = false
+    }
+  }, [date, supplier, kind])
 
   async function load(imagePath: string): Promise<void> {
     setError('')
@@ -174,6 +223,39 @@ export default function BillPanel() {
     setConf('')
     setNote('')
     setCostMs(0)
+    setDone(null)
+    setDayTotal(0)
+    setToLedger(true)
+    setToQuote(true)
+    setToStock(true)
+  }
+
+  async function commit(): Promise<void> {
+    setError('')
+    setCommitting(true)
+    try {
+      const res = await window.billApi.commit({
+        supplier: supplier.trim(),
+        date,
+        kind: kind as PayKind,
+        lines: rows.map((r) => ({
+          name: r.name,
+          qty: num(r.qty),
+          unit: r.unit,
+          price: num(r.price),
+          amount: num(r.amount)
+        })),
+        total: num(totalText),
+        toLedger,
+        toQuote,
+        toStock
+      })
+      setDone(res)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCommitting(false)
+    }
   }
 
   function useSum(): void {
@@ -273,6 +355,63 @@ export default function BillPanel() {
           </div>
 
           <div className="bill-right">
+            {done ? (
+              <div className="bill-done">
+                <div className="bill-done-h">
+                  <b>{done.errors.length > 0 ? '写了一半，下面看' : '写完了'}</b>
+                  <button className="btn btn-xs btn-ghost" onClick={reset}>
+                    再识别一张
+                  </button>
+                </div>
+                <ul className="bill-done-list">
+                  {done.ledger ? (
+                    <li className="ok">
+                      进货账：+¥{money(done.ledger.amount)}
+                      {done.ledger.merged
+                        ? `，这天原来 ¥${money(done.ledger.beforeAmount)}，现在 ¥${money(done.ledger.afterAmount)}`
+                        : `　${date}　${supplier}`}
+                    </li>
+                  ) : null}
+                  {done.quote ? (
+                    <li className={done.quote.added > 0 ? 'ok' : 'warn'}>
+                      报价表：写进 {done.quote.added} 条
+                      {done.quote.skipped.length > 0
+                        ? `，跳过 ${done.quote.skipped.length} 条`
+                        : ''}
+                    </li>
+                  ) : null}
+                  {done.stock ? (
+                    <li className={done.stock.lines > 0 ? 'ok' : 'warn'}>
+                      库存：入库单 {done.stock.lines} 行，¥{money(done.stock.amount)}
+                    </li>
+                  ) : null}
+                  {done.warnings.map((w) => (
+                    <li className="warn" key={`w-${w}`}>
+                      {w}
+                    </li>
+                  ))}
+                  {done.errors.map((w) => (
+                    <li className="bad" key={`e-${w}`}>
+                      {w}
+                    </li>
+                  ))}
+                  {done.quote?.skipped.map((w) => (
+                    <li className="faint" key={`q-${w}`}>
+                      报价跳过：{w}
+                    </li>
+                  ))}
+                  {done.stock?.skipped.map((w) => (
+                    <li className="faint" key={`s-${w}`}>
+                      入库跳过：{w}
+                    </li>
+                  ))}
+                </ul>
+                <p className="bill-done-tip">
+                  填错了不要在这页改，去进货账 / 报价表 / 库存报表里改那一条。
+                </p>
+              </div>
+            ) : (
+              <>
             {conf ? (
               <div className={`bill-conf ${CONF[conf]?.tone ?? 'warn'}`}>
                 <b>{CONF[conf]?.text ?? '机器没给把握程度'}</b>
@@ -443,12 +582,57 @@ export default function BillPanel() {
               </div>
               <div className="bill-sum-r">
                 {hasResult ? (
-                  <span className="bill-next">
-                    核对完，下一步一次性写进货账 / 报价表 / 库存入库
-                  </span>
+                  <button
+                    className="btn"
+                    onClick={() => void commit()}
+                    disabled={
+                      committing || busy !== 'idle' || (!toLedger && !toQuote && !toStock)
+                    }
+                  >
+                    {committing ? '正在写…' : '确认写入'}
+                  </button>
                 ) : null}
               </div>
             </div>
+
+            {hasResult ? (
+              <div className="bill-go">
+                <label className="bill-chk">
+                  <input
+                    type="checkbox"
+                    checked={toLedger}
+                    onChange={(e) => setToLedger(e.target.checked)}
+                  />
+                  <b>记进货账</b>
+                  <em>
+                    {toLedger ? `+¥${money(goAmount)}` : '不记'}
+                    {toLedger && dayTotal > 0 ? `　这天已有 ¥${money(dayTotal)}` : ''}
+                  </em>
+                </label>
+
+                <label className="bill-chk">
+                  <input
+                    type="checkbox"
+                    checked={toQuote}
+                    onChange={(e) => setToQuote(e.target.checked)}
+                  />
+                  <b>灌报价表</b>
+                  <em>{quoteCount > 0 ? `${quoteCount} 条` : '算不出单价'}</em>
+                </label>
+
+                <label className="bill-chk">
+                  <input
+                    type="checkbox"
+                    checked={toStock}
+                    onChange={(e) => setToStock(e.target.checked)}
+                  />
+                  <b>库存入库</b>
+                  <em>{stockCount > 0 ? `${stockCount} 行` : '没数量'}</em>
+                </label>
+              </div>
+            ) : null}
+              </>
+            )}
           </div>
         </div>
       )}

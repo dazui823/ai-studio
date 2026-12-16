@@ -43,6 +43,7 @@ import type { ComboData, ComboInput } from '../../main/services/combo.service'
 import type { DishData, DishInput } from '../../main/services/dish.service'
 import type { StockViewPayload, StockCountInput, StockInInput } from '../../main/services/stock.service'
 import type { BillDraft } from '../../main/services/bill-recognize.service'
+import type { BillCommitInput, BillCommitResult } from '../../main/services/bill-commit.service'
 import type { SalesView } from '../../main/services/sales.service'
 import type { SalaryParams } from '../../main/services/salary.calc'
 
@@ -287,6 +288,7 @@ declare global {
       preview: (imagePath: string) => Promise<string>
       recognize: (imagePath: string) => Promise<BillDraft>
       pathOfFile: (file: File) => string
+      commit: (input: BillCommitInput) => Promise<BillCommitResult>
     }
     salesApi: {
       view: () => Promise<SalesView>

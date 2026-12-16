@@ -44,6 +44,7 @@ import type { ComboData, ComboInput } from '../main/services/combo.service'
 import type { DishData, DishInput } from '../main/services/dish.service'
 import type { StockViewPayload, StockCountInput, StockInInput } from '../main/services/stock.service'
 import type { BillDraft } from '../main/services/bill-recognize.service'
+import type { BillCommitInput, BillCommitResult } from '../main/services/bill-commit.service'
 import type { SalesView } from '../main/services/sales.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
@@ -382,7 +383,9 @@ contextBridge.exposeInMainWorld('billApi', {
     } catch {
       return ''
     }
-  }
+  },
+  commit: (input: BillCommitInput) =>
+    ipcRenderer.invoke('bill:commit', input) as Promise<BillCommitResult>
 })
 
 contextBridge.exposeInMainWorld('salesApi', {
