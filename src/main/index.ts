@@ -26,6 +26,7 @@ import { registerDishIpc } from './services/dish.service'
 import { registerStockIpc } from './services/stock.service'
 import { registerBillIpc } from './services/bill-recognize.service'
 import { registerBillCommitIpc } from './services/bill-commit.service'
+import { registerBillNameIpc } from './services/bill-name.service'
 import { registerSalesIpc } from './services/sales.service'
 import { registerWorkbookIpc } from './services/workbook-export.service'
 import { registerWorkbookImportIpc } from './services/workbook-import.service'
@@ -148,6 +149,7 @@ app.whenReady().then(() => {
   registerStockIpc()
   registerBillIpc()
   registerBillCommitIpc()
+  registerBillNameIpc()
   registerSalesIpc()
   registerWorkbookIpc()
   registerWorkbookImportIpc()

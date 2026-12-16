@@ -44,6 +44,7 @@ import type { DishData, DishInput } from '../../main/services/dish.service'
 import type { StockViewPayload, StockCountInput, StockInInput } from '../../main/services/stock.service'
 import type { BillDraft } from '../../main/services/bill-recognize.service'
 import type { BillCommitInput, BillCommitResult } from '../../main/services/bill-commit.service'
+import type { NameSuggest } from '../../main/services/bill-name.service'
 import type { SalesView } from '../../main/services/sales.service'
 import type { SalaryParams } from '../../main/services/salary.calc'
 
@@ -289,6 +290,7 @@ declare global {
       recognize: (imagePath: string) => Promise<BillDraft>
       pathOfFile: (file: File) => string
       commit: (input: BillCommitInput) => Promise<BillCommitResult>
+      suggest: (names: string[]) => Promise<NameSuggest[]>
     }
     salesApi: {
       view: () => Promise<SalesView>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BillDraft, BillItemDraft } from '../../main/services/bill-recognize.service'
 import type { BillCommitResult } from '../../main/services/bill-commit.service'
+import type { NameSuggest } from '../../main/services/bill-name.service'
 import type { PayKind } from '../../main/services/ledger.service'
 
 /**
@@ -105,6 +106,8 @@ export default function BillPanel() {
   const [done, setDone] = useState<BillCommitResult | null>(null)
   /** 这天这家账上已经记了多少（提交前提醒会累加） */
   const [dayTotal, setDayTotal] = useState(0)
+  /** 每行品名「像哪个」，key 是 EditRow.key。只用来提示，不自动改 */
+  const [suggests, setSuggests] = useState<Record<string, NameSuggest>>({})
 
   const fileRef = useRef<HTMLInputElement | null>(null)
 
@@ -149,6 +152,43 @@ export default function BillPanel() {
       alive = false
     }
   }, [date, supplier])
+
+  /**
+   * 品名对齐：只查、只提示。
+   * 品名一改就重查（延迟 350ms，别每敲一个字都去问一遍）。
+   */
+  const nameKey = useMemo(() => rows.map((r) => r.name.trim()).join('\u0001'), [rows])
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+
+  useEffect(() => {
+    if (!path) return
+    const names = nameKey.split('\u0001')
+    if (names.every((n) => !n)) {
+      setSuggests({})
+      return
+    }
+    let alive = true
+    const timer = setTimeout(() => {
+      window.billApi
+        .suggest(names)
+        .then((list) => {
+          if (!alive) return
+          const map: Record<string, NameSuggest> = {}
+          rowsRef.current.forEach((r, i) => {
+            if (list[i]) map[r.key] = list[i]
+          })
+          setSuggests(map)
+        })
+        .catch(() => {
+          /* 查不到就不提示，别挡人干活 */
+        })
+    }, 350)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [nameKey, path])
 
   async function load(imagePath: string): Promise<void> {
     setError('')
@@ -524,6 +564,31 @@ export default function BillPanel() {
                               placeholder="品名"
                               onChange={(e) => setCell(r.key, 'name', e.target.value)}
                             />
+                            {(() => {
+                              const s = suggests[r.key]
+                              if (!r.name.trim() || !s || s.exact) return null
+                              if (s.hits.length === 0) {
+                                return <div className="bill-hint new">新品名，报价表里没这号</div>
+                              }
+                              return (
+                                <div className="bill-hint">
+                                  <span>像</span>
+                                  {s.hits.slice(0, 2).map((h) => (
+                                    <button
+                                      key={h.name}
+                                      type="button"
+                                      className="bill-hint-pick"
+                                      title={`${h.supplier} ${h.date}　${
+                                        h.price === null ? '—' : h.price
+                                      }/${h.unit || '—'}　点一下换成这个名`}
+                                      onClick={() => setCell(r.key, 'name', h.name)}
+                                    >
+                                      {h.name}
+                                    </button>
+                                  ))}
+                                </div>
+                              )
+                            })()}
                           </td>
                           <td>
                             <select

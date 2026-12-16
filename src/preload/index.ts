@@ -45,6 +45,7 @@ import type { DishData, DishInput } from '../main/services/dish.service'
 import type { StockViewPayload, StockCountInput, StockInInput } from '../main/services/stock.service'
 import type { BillDraft } from '../main/services/bill-recognize.service'
 import type { BillCommitInput, BillCommitResult } from '../main/services/bill-commit.service'
+import type { NameSuggest } from '../main/services/bill-name.service'
 import type { SalesView } from '../main/services/sales.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
@@ -385,7 +386,10 @@ contextBridge.exposeInMainWorld('billApi', {
     }
   },
   commit: (input: BillCommitInput) =>
-    ipcRenderer.invoke('bill:commit', input) as Promise<BillCommitResult>
+    ipcRenderer.invoke('bill:commit', input) as Promise<BillCommitResult>,
+  /** 品名像哪个：只用来提示，不改任何数据 */
+  suggest: (names: string[]) =>
+    ipcRenderer.invoke('bill:suggest', names) as Promise<NameSuggest[]>
 })
 
 contextBridge.exposeInMainWorld('salesApi', {
