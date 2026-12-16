@@ -18,6 +18,11 @@ import type { PayKind } from './ledger.service'
 
 export interface BillItemDraft {
   name: string
+  /**
+   * 规格：单据上有这一列就照抄（20L / 25kg*10袋 / 40-50 / 2.5kg袋），
+   * 没有就是空串。别拿品名或单位来凑。
+   */
+  spec: string
   qty: number | null
   unit: string
   price: number | null
@@ -63,7 +68,7 @@ const PROMPT_TEMPLATE = [
   '  "date": "YYYY-MM-DD；只写了月日就按今年补；完全没写或看不清就 null",',
   '  "totalAmount": 单据上的合计金额，纯数字，没有就 null,',
   '  "kind": "食材|酒水|餐具|消耗 四选一",',
-  '  "items": [{"name":"品名","qty":数量,"unit":"单位","price":单价,"amount":金额}],',
+  '  "items": [{"name":"品名","spec":"规格","qty":数量,"unit":"单位","price":单价,"amount":金额}],',
   '  "confidence": "high|medium|low",',
   '  "note": "一句话说明哪里不确定，比如合计没填、字迹不清"',
   '}',
@@ -75,6 +80,9 @@ const PROMPT_TEMPLATE = [
   '4. 手写单的合计栏常常空着，这时 totalAmount 填 null，不要自己加总。',
   '5. 手写的月日看不清时，date 直接填 null 并在 note 里说明，不要猜一个日期——猜错的日期比空着更容易害人。',
   '6. 送货地址、联系电话、退换货声明，不要放进 items。',
+  '7. 「规格」那一列原样抄：20L、25kg*10袋、40-50、2.5kg/袋 这类就是我说的规格。',
+  '   没有这一列、或者这行是空的，spec 填 ""。不要把品名、单位、数量挪过去充数。',
+  '8. 品名和规格是两回事。「大虾 40-50」里，name 是「大虾」，spec 是「40-50」，别合成一个。',
   '',
   '数值一律不带单位。'
 ].join('\n')
@@ -238,6 +246,7 @@ export async function recognizeBill(imagePath: string): Promise<BillDraft> {
     if (!name) continue
     items.push({
       name,
+      spec: strOrEmpty(o.spec),
       qty: numOrNull(o.qty),
       unit: strOrEmpty(o.unit),
       price: numOrNull(o.price),

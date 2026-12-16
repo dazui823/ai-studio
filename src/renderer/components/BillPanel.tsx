@@ -19,6 +19,8 @@ const KINDS = ['食材', '酒水', '餐具', '消耗']
 interface EditRow {
   key: string
   name: string
+  /** 规格，比如 25kg*10袋、40-50。报价表按「品名+单位+规格」成组比价，这格空着就成不了组 */
+  spec: string
   qty: string
   unit: string
   price: string
@@ -37,6 +39,7 @@ function toEditRow(it: BillItemDraft): EditRow {
   return {
     key: nextKey(),
     name: it.name,
+    spec: it.spec,
     qty: it.qty === null ? '' : String(it.qty),
     unit: it.unit,
     price: it.price === null ? '' : String(it.price),
@@ -46,7 +49,7 @@ function toEditRow(it: BillItemDraft): EditRow {
 }
 
 function emptyRow(): EditRow {
-  return { key: nextKey(), name: '', qty: '', unit: '', price: '', amount: '', kind: '' }
+  return { key: nextKey(), name: '', spec: '', qty: '', unit: '', price: '', amount: '', kind: '' }
 }
 
 function num(raw: string): number | null {
@@ -339,6 +342,7 @@ export default function BillPanel() {
         kind: kind as PayKind,
         lines: rows.map((r) => ({
           name: r.name,
+          spec: r.spec || undefined,
           qty: num(r.qty),
           unit: r.unit,
           price: num(r.price),
@@ -624,11 +628,12 @@ export default function BillPanel() {
               <table className="ent-table bill-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '34%' }}>品名</th>
+                    <th style={{ width: '24%' }}>品名</th>
+                    <th style={{ width: '16%' }}>规格</th>
                     <th style={{ width: '12%' }}>品类</th>
-                    <th style={{ width: '10%' }}>数量</th>
-                    <th style={{ width: '9%' }}>单位</th>
-                    <th style={{ width: '13%' }}>单价</th>
+                    <th style={{ width: '8%' }}>数量</th>
+                    <th style={{ width: '7%' }}>单位</th>
+                    <th style={{ width: '11%' }}>单价</th>
                     <th style={{ width: '17%' }}>金额</th>
                     <th style={{ width: '5%' }} />
                   </tr>
@@ -636,7 +641,7 @@ export default function BillPanel() {
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="bill-empty-cell">
+                      <td colSpan={8} className="bill-empty-cell">
                         还没有明细。识别失败就点「＋ 加一行」手抄。
                       </td>
                     </tr>
@@ -682,6 +687,15 @@ export default function BillPanel() {
                                 </div>
                               )
                             })()}
+                          </td>
+                          <td>
+                            <input
+                              className="bill-cell spec-cell"
+                              value={r.spec}
+                              placeholder="—"
+                              title={r.spec || '单据上的规格列，比如 20L、25kg*10袋、40-50'}
+                              onChange={(e) => setCell(r.key, 'spec', e.target.value)}
+                            />
                           </td>
                           <td>
                             <select

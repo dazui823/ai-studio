@@ -27,6 +27,8 @@ function msg(e: unknown): string {
 
 export interface BillCommitLine {
   name: string
+  /** 规格，比如 20L / 25kg*10袋。报价表按「品名 + 单位 + 规格」成组比价，空着就成不了组 */
+  spec?: string
   qty: number | null
   unit: string
   price: number | null
@@ -270,6 +272,7 @@ export async function commitBill(input: BillCommitInput): Promise<BillCommitResu
           // 只有酒水能一一对上，其余交给 saveQuote 的 guess 去猜，别硬塞
           category: lineKind(l, input.kind) === '酒水' ? '酒水饮料' : '',
           unit: (l.unit || '').trim(),
+          spec: (l.spec || '').trim(),
           supplier,
           price,
           date,

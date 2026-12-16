@@ -8303,3 +8303,7 @@ textarea::placeholder {
   font-size: 12px;
   color: var(--text-muted);
 }
+/* 规格那格字小一号：单据上的规格常是 1箱*10袋*10尺 这种，格子窄，小字能多放两个字 */
+.bill-table input.bill-cell.spec-cell {
+  font-size: 11.5px;
+}
