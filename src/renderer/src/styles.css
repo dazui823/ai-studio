@@ -7684,8 +7684,7 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
-  backdrop-filter: blur(1px);
+  background: color-mix(in srgb, var(--bg-card) 86%, transparent);
   color: var(--text-strong);
   font-size: 13.5px;
 }
