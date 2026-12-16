@@ -14,11 +14,13 @@
   },
   "dependencies": {
     "@gutenye/ocr-node": "^1.4.9",
+    "@types/qrcode": "^1.5.6",
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1",
     "mupdf": "^1.28.6",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

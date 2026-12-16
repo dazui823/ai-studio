@@ -46,6 +46,8 @@ import type { StockViewPayload, StockCountInput, StockInInput } from '../main/se
 import type { BillDraft } from '../main/services/bill-recognize.service'
 import type { BillCommitInput, BillCommitResult } from '../main/services/bill-commit.service'
 import type { NameSuggest } from '../main/services/bill-name.service'
+import type { MobileGatewayInfo } from '../main/services/mobile-gateway.service'
+import type { SupplierOption } from '../main/services/bill-supplier.service'
 import type { SalesView } from '../main/services/sales.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
@@ -389,7 +391,24 @@ contextBridge.exposeInMainWorld('billApi', {
     ipcRenderer.invoke('bill:commit', input) as Promise<BillCommitResult>,
   /** 品名像哪个：只用来提示，不改任何数据 */
   suggest: (names: string[]) =>
-    ipcRenderer.invoke('bill:suggest', names) as Promise<NameSuggest[]>
+    ipcRenderer.invoke('bill:suggest', names) as Promise<NameSuggest[]>,
+  /** 手机传上来一张单据图，主进程推过来；返回取消订阅用的函数 */
+  onMobileShot: (cb: (path: string) => void) => {
+    const fn = (_e: unknown, path: string): void => cb(path)
+    ipcRenderer.on('mobile:shot', fn)
+    return () => {
+      ipcRenderer.off('mobile:shot', fn)
+    }
+  },
+  /** 页面刚起来时补取一次：启动那会儿传上来的图，事件没人接就存这儿了 */
+  takePending: () => ipcRenderer.invoke('mobile:take-pending') as Promise<string | null>,
+  /** 供货商下拉：历史名字 + 还欠多少 + 最近进货日 */
+  supplierOptions: () => ipcRenderer.invoke('bill:supplier-options') as Promise<SupplierOption[]>
+})
+
+contextBridge.exposeInMainWorld('mobileApi', {
+  /** 手机拍照入库的连接信息：地址、端口、收件目录 */
+  info: () => ipcRenderer.invoke('mobile:info') as Promise<MobileGatewayInfo>
 })
 
 contextBridge.exposeInMainWorld('salesApi', {

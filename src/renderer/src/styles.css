@@ -8081,3 +8081,225 @@ textarea::placeholder {
     max-height: 420px;
   }
 }
+/* ===== 手机拍照入库：扫码浮层 ===== */
+.mscan-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 10, 14, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  padding: 24px;
+}
+
+.mscan {
+  width: 380px;
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px 22px 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+}
+
+.mscan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.mscan-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #12141a;
+}
+
+.mscan-x {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  color: #8b93a7;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.mscan-x:hover {
+  color: #12141a;
+}
+
+.mscan-qr {
+  display: block;
+  width: 240px;
+  height: 240px;
+  margin: 0 auto 14px;
+  border: 1px solid #e6e9f0;
+  border-radius: 10px;
+  padding: 8px;
+  background: #fff;
+}
+
+.mscan-wait {
+  width: 240px;
+  height: 240px;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #d6dae4;
+  border-radius: 10px;
+  color: #8b93a7;
+  font-size: 13px;
+}
+
+.mscan-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: #4a5262;
+}
+
+.mscan-url {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f5f7fb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.mscan-url span {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: #5b6473;
+  word-break: break-all;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.mscan-copy {
+  flex: none;
+  border: 1px solid #d6dae4;
+  background: #fff;
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: #3370ff;
+  cursor: pointer;
+}
+
+.mscan-copy:hover {
+  background: #eef3ff;
+}
+
+.mscan-tip {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: #8b93a7;
+}
+
+.mscan-bad {
+  background: #fff1f0;
+  border: 1px solid #ffccc7;
+  color: #cf1322;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  margin-bottom: 12px;
+}
+
+/* ===== 单据页：供货商下拉 ===== */
+.sup-pick {
+  position: relative;
+}
+.sup-pick > input {
+  padding-right: 26px;
+}
+.sup-pick-btn {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.sup-pick-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-body);
+}
+.sup-pick-list {
+  position: absolute;
+  z-index: 60;
+  left: 0;
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: 340px;
+  top: calc(100% + 4px);
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.sup-pick-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--text-body);
+  cursor: pointer;
+}
+.sup-pick-item.on {
+  background: var(--bg-hover);
+  color: var(--text-strong);
+}
+.sup-pick-name {
+  flex: none;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sup-pick-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: 11px;
+}
+.sup-pick-date {
+  color: var(--text-faint);
+}
+.sup-pick-money {
+  color: var(--warn);
+}
+.sup-pick-money.neg {
+  color: var(--text-muted);
+}
+.sup-pick-empty {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}

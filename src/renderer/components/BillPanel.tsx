@@ -3,6 +3,9 @@ import type { BillDraft, BillItemDraft } from '../../main/services/bill-recogniz
 import type { BillCommitResult } from '../../main/services/bill-commit.service'
 import type { NameSuggest } from '../../main/services/bill-name.service'
 import type { PayKind } from '../../main/services/ledger.service'
+import { useUiStore } from '../store/ui.store'
+import { SupplierPicker } from './SupplierPicker'
+import QRCode from 'qrcode'
 
 /**
  * 单据识别页（3.1-M23/M24）
@@ -110,6 +113,54 @@ export default function BillPanel() {
   const [suggests, setSuggests] = useState<Record<string, NameSuggest>>({})
 
   const fileRef = useRef<HTMLInputElement | null>(null)
+
+  /** 手机传上来的单子：App 已经切到本页，这里负责把它读进来 */
+  const pendingBill = useUiStore((s) => s.pendingBill)
+  const setPendingBill = useUiStore((s) => s.setPendingBill)
+  useEffect(() => {
+    if (!pendingBill) return
+    setPendingBill('')
+    void load(pendingBill)
+    // load 是组件内的函数声明，只在手机发来新图时触发一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingBill, setPendingBill])
+
+  /** 手机拍照入口：浮层里放二维码，扫码就能在手机上拍 */
+  const [showMobile, setShowMobile] = useState(false)
+  const [qrData, setQrData] = useState('')
+  const [gw, setGw] = useState<{
+    running: boolean
+    url: string
+    ip: string
+    port: number
+    inbox: string
+    error: string
+  } | null>(null)
+
+  useEffect(() => {
+    if (!showMobile) return
+    let alive = true
+    void (async () => {
+      try {
+        const info = await window.mobileApi.info()
+        if (!alive) return
+        setGw(info)
+        if (info.running && info.url) {
+          const d = await QRCode.toDataURL(info.url, {
+            width: 300,
+            margin: 1,
+            color: { dark: '#12141a', light: '#ffffff' }
+          })
+          if (alive) setQrData(d)
+        }
+      } catch {
+        if (alive) setGw(null)
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [showMobile])
 
   const sumAmount = useMemo(
     () => rows.reduce((acc, r) => acc + (rowAmount(r) ?? 0), 0),
@@ -334,6 +385,9 @@ export default function BillPanel() {
               换一张
             </button>
           ) : null}
+          <button className="btn" onClick={() => setShowMobile(true)} title="用手机拍，拍完这边自动认">
+            📱 手机拍
+          </button>
           <button className="btn btn-primary" onClick={() => void pick()} disabled={busy !== 'idle'}>
             {busy === 'recognizing' ? '正在认…' : '选一张图'}
           </button>
@@ -352,6 +406,50 @@ export default function BillPanel() {
           />
         </div>
       </div>
+
+      {showMobile ? (
+        <div className="mscan-mask" onClick={() => setShowMobile(false)}>
+          <div className="mscan" onClick={(e) => e.stopPropagation()}>
+            <div className="mscan-head">
+              <h3>用手机拍这张单子</h3>
+              <button className="mscan-x" onClick={() => setShowMobile(false)} title="关掉">
+                ×
+              </button>
+            </div>
+            {gw && !gw.running ? (
+              <div className="mscan-bad">
+                手机通道没起来{gw.error ? `：${gw.error}` : ''}。重启一下工作台再试。
+              </div>
+            ) : null}
+            {qrData ? (
+              <img className="mscan-qr" src={qrData} alt="扫码拍照" />
+            ) : (
+              <div className="mscan-wait">正在准备…</div>
+            )}
+            <ol className="mscan-steps">
+              <li>手机连上店里这个 WiFi</li>
+              <li>相机或微信扫上面的码</li>
+              <li>点「拍照上传」，拍完这边自动认</li>
+            </ol>
+            {gw?.url ? (
+              <div className="mscan-url">
+                <span>{gw.url}</span>
+                <button
+                  className="mscan-copy"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(gw.url)
+                  }}
+                >
+                  复制
+                </button>
+              </div>
+            ) : null}
+            <p className="mscan-tip">
+              扫不开的话：电脑得开着、手机连的 WiFi 要和电脑同一个。这个码不会变，存手机相册里下次直接扫。
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="bill-error">
@@ -474,15 +572,10 @@ export default function BillPanel() {
             ) : null}
 
             <div className="bill-fields">
-              <label className="bill-field">
+              <div className="bill-field">
                 <span>供货商</span>
-                <input
-                  className="qt-search"
-                  placeholder="单据最上面那个店名"
-                  value={supplier}
-                  onChange={(e) => setSupplier(e.target.value)}
-                />
-              </label>
+                <SupplierPicker value={supplier} onChange={setSupplier} />
+              </div>
               <label className="bill-field">
                 <span>日期</span>
                 <input

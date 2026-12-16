@@ -38,6 +38,7 @@ import type {
   ExpensePreview
 } from '../../main/services/expense-writeback.service'
 import type { EmployeeInput, SalaryData } from '../../main/services/salary.service'
+import type { SupplierOption } from '../../main/services/bill-supplier.service'
 import type { QuoteData, QuoteDraftState, QuoteInput } from '../../main/services/quote.service'
 import type { ComboData, ComboInput } from '../../main/services/combo.service'
 import type { DishData, DishInput } from '../../main/services/dish.service'
@@ -291,6 +292,19 @@ declare global {
       pathOfFile: (file: File) => string
       commit: (input: BillCommitInput) => Promise<BillCommitResult>
       suggest: (names: string[]) => Promise<NameSuggest[]>
+      onMobileShot: (cb: (path: string) => void) => () => void
+      takePending: () => Promise<string | null>
+      supplierOptions: () => Promise<SupplierOption[]>
+    }
+    mobileApi: {
+      info: () => Promise<{
+        running: boolean
+        ip: string
+        port: number
+        url: string
+        inbox: string
+        error: string
+      }>
     }
     salesApi: {
       view: () => Promise<SalesView>

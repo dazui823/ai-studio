@@ -51,9 +51,30 @@ const TOP_NAV: ViewKey[] = ['项目', '素材库', '录制', '剪辑', '知识�
 export default function App() {
   const view = useUiStore((s) => s.view)
   const setView = useUiStore((s) => s.setView)
+  const setPendingBill = useUiStore((s) => s.setPendingBill)
   const init = useProjectStore((s) => s.init)
   const initTheme = useThemeStore((s) => s.init)
   const [ask, setAsk] = useState(false)
+
+  // 手机传上来一张单子：切到单据识别页，剩下的交给这页自己加载
+  useEffect(() => {
+    const off = window.billApi.onMobileShot((path) => {
+      setPendingBill(path)
+      setView('单据识别')
+    })
+    // 页面起来之前传的图，事件没人接，这里补一次
+    void window.billApi
+      .takePending()
+      .then((p) => {
+        if (!p) return
+        setPendingBill(p)
+        setView('单据识别')
+      })
+      .catch(() => {
+        /* 补不上就算了，不影响正常使用 */
+      })
+    return off
+  }, [setPendingBill, setView])
 
   useEffect(() => {
     void init()

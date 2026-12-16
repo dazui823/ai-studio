@@ -27,6 +27,8 @@ import { registerStockIpc } from './services/stock.service'
 import { registerBillIpc } from './services/bill-recognize.service'
 import { registerBillCommitIpc } from './services/bill-commit.service'
 import { registerBillNameIpc } from './services/bill-name.service'
+import { registerBillSupplierIpc } from './services/bill-supplier.service'
+import { registerMobileIpc, startGateway } from './services/mobile-gateway.service'
 import { registerSalesIpc } from './services/sales.service'
 import { registerWorkbookIpc } from './services/workbook-export.service'
 import { registerWorkbookImportIpc } from './services/workbook-import.service'
@@ -150,6 +152,19 @@ app.whenReady().then(() => {
   registerBillIpc()
   registerBillCommitIpc()
   registerBillNameIpc()
+  registerBillSupplierIpc()
+  registerMobileIpc()
+  // 手机拍照入库的服务：起不来也不影响主界面，错误记在 mobile-gateway.json 里
+  void startGateway({
+    onShot: (path) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      if (!win) return
+      if (win.isMinimized()) win.restore()
+      win.show()
+      win.focus()
+      win.webContents.send('mobile:shot', path)
+    }
+  })
   registerSalesIpc()
   registerWorkbookIpc()
   registerWorkbookImportIpc()

@@ -26,11 +26,16 @@ export type ViewKey =
 interface UiState {
   view: ViewKey
   setView: (view: ViewKey) => void
+  /** 手机刚传上来的单据图，切到单据识别页时自动加载 */
+  pendingBill: string
+  setPendingBill: (path: string) => void
 }
 
 export const useUiStore = create<UiState>((set) => ({
   view: '工作台',
-  setView: (view) => set({ view })
+  setView: (view) => set({ view }),
+  pendingBill: '',
+  setPendingBill: (pendingBill) => set({ pendingBill })
 }))
 
 const COMMAND_RULES: { match: RegExp; view: ViewKey; label: string }[] = [
