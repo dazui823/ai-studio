@@ -283,7 +283,10 @@ declare global {
       removeIn: (id: string) => Promise<StockViewPayload>
     }
     billApi: {
+      pick: () => Promise<string | null>
+      preview: (imagePath: string) => Promise<string>
       recognize: (imagePath: string) => Promise<BillDraft>
+      pathOfFile: (file: File) => string
     }
     salesApi: {
       view: () => Promise<SalesView>

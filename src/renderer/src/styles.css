@@ -7580,3 +7580,343 @@ textarea::placeholder {
   color: var(--danger);
   font-variant-numeric: tabular-nums;
 }
+
+/* ===== 单据识别页（3.1-M23）：左图右表，机器只负责把打字变核对 ===== */
+
+.bill-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 空状态：一整块大虚线框，点哪都能选图 */
+.bill-drop {
+  flex: 1;
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.bill-drop:hover,
+.bill-drop.over {
+  border-color: var(--primary);
+  background: var(--primary-soft-2);
+  color: var(--primary);
+}
+
+.bill-drop-t {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.bill-drop:hover .bill-drop-t,
+.bill-drop.over .bill-drop-t {
+  color: var(--primary);
+}
+
+.bill-drop-s {
+  font-size: 12.5px;
+  color: var(--text-faint);
+  max-width: 420px;
+  text-align: center;
+  line-height: 1.7;
+}
+
+.bill-error {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border-left: 3px solid var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-deep);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* 左图右表；窗口窄了自己并成一列 */
+.bill-split {
+  display: grid;
+  grid-template-columns: minmax(300px, 40%) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.bill-left {
+  position: sticky;
+  top: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.bill-shot {
+  position: relative;
+  max-height: calc(100vh - 220px);
+  overflow: auto;
+  background: var(--bg-subtle);
+}
+
+.bill-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* 识别时要让人知道机器在干活，不然半分钟像卡死 */
+.bill-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+  backdrop-filter: blur(1px);
+  color: var(--text-strong);
+  font-size: 13.5px;
+}
+
+.bill-mask em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bill-spin {
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--border-strong);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: bill-spin 0.8s linear infinite;
+}
+
+@keyframes bill-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bill-shot-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.bill-shot-foot span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bill-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 把握程度：绿=扫一眼，黄=对一遍，红=当空表 */
+.bill-conf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 9px 13px;
+  border-radius: var(--radius);
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn-deep);
+  font-size: 13px;
+}
+
+.bill-conf span {
+  color: var(--text-body);
+  font-size: 12.5px;
+}
+
+.bill-conf.ok {
+  border-left-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-deep);
+}
+
+.bill-conf.bad {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-deep);
+}
+
+.bill-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.bill-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bill-field > span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bill-field input,
+.bill-field select {
+  width: 100%;
+}
+
+/* 明细表：格子里的输入框别带框，看着像表不像表单 */
+/* 全局 ent-table 有 min-width:1140px，这表只有 6 列、跟着右栏走，不跟着那个宽度 */
+.bill-table {
+  table-layout: fixed;
+  min-width: 100%;
+}
+
+.bill-table td {
+  padding: 2px 4px;
+}
+
+.bill-cell {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 5px 6px;
+  font-size: 13px;
+  color: var(--text-strong);
+  font-family: inherit;
+}
+
+.bill-cell:hover {
+  border-color: var(--border-soft);
+  background: var(--bg-subtle);
+}
+
+.bill-cell:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg-card);
+}
+
+.bill-cell.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-cell.bad {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn-deep);
+}
+
+.bill-del {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bill-del:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.bill-empty-cell {
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.bill-sec-tools {
+  display: flex;
+  gap: 6px;
+}
+
+/* 底部对账条：明细相加 vs 单据合计 */
+.bill-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.bill-sum-l {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.bill-sum-l b {
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-sum-ok {
+  color: var(--success-deep);
+  font-size: 12.5px;
+}
+
+.bill-sum-bad {
+  color: var(--danger-deep);
+  font-size: 12.5px;
+}
+
+.bill-next {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+@media (max-width: 1080px) {
+  .bill-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bill-left {
+    position: static;
+  }
+
+  .bill-shot {
+    max-height: 420px;
+  }
+}

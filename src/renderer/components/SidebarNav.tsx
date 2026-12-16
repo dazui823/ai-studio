@@ -14,6 +14,7 @@ export const NAV: ViewKey[] = [
   '菜单/菜品库',
   '套餐',
   '食材报价表',
+  '单据识别',
   '库存报表',
   '销售看板'
 ]
@@ -103,6 +104,14 @@ const ICONS: Record<string, ReactNode> = {
     <svg viewBox="0 0 24 24" {...SVG}>
       <path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z" />
       <circle cx="7" cy="7" r="1.2" />
+    </svg>
+  ),
+  单据识别: (
+    <svg viewBox="0 0 24 24" {...SVG}>
+      <path d="M6 2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8" />
+      <path d="M8 17h5" />
     </svg>
   ),
   库存报表: (

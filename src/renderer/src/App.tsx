@@ -17,6 +17,7 @@ import QuotePanel from '../components/QuotePanel'
 import RecipeBook from '../components/RecipeBook'
 import ComboPanel from '../components/ComboPanel'
 import StockPanel from '../components/StockPanel'
+import BillPanel from '../components/BillPanel'
 import SalesPanel from '../components/SalesPanel'
 import FloatAssistant from '../components/FloatAssistant'
 import ModuleChat from '../components/ModuleChat'
@@ -136,6 +137,8 @@ export default function App() {
             <ComboPanel />
           ) : view === '食材报价表' ? (
             <QuotePanel />
+          ) : view === '单据识别' ? (
+            <BillPanel />
           ) : view === '库存报表' ? (
             <StockPanel />
           ) : view === '销售看板' ? (

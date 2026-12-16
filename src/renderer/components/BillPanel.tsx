@@ -1,0 +1,457 @@
+import { useMemo, useRef, useState } from 'react'
+import type { BillDraft, BillItemDraft } from '../../main/services/bill-recognize.service'
+
+/**
+ * 单据识别页（3.1-M23）
+ *
+ * 左边单据照片，右边认出来的结果。所有字段都能改——机器只是把打字变成核对。
+ * 这一页不写任何账，确认入账留到下一步接。
+ */
+
+const KINDS = ['食材', '酒水', '餐具', '消耗']
+
+interface EditRow {
+  key: string
+  name: string
+  qty: string
+  unit: string
+  price: string
+  amount: string
+}
+
+let seq = 0
+function nextKey(): string {
+  seq += 1
+  return `r${seq}`
+}
+
+function toEditRow(it: BillItemDraft): EditRow {
+  return {
+    key: nextKey(),
+    name: it.name,
+    qty: it.qty === null ? '' : String(it.qty),
+    unit: it.unit,
+    price: it.price === null ? '' : String(it.price),
+    amount: it.amount === null ? '' : String(it.amount)
+  }
+}
+
+function emptyRow(): EditRow {
+  return { key: nextKey(), name: '', qty: '', unit: '', price: '', amount: '' }
+}
+
+function num(raw: string): number | null {
+  const t = raw.trim()
+  if (!t) return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : null
+}
+
+/** 金额空着就按 单价×数量 算；两个数都空就当没这行 */
+function rowAmount(r: EditRow): number | null {
+  const a = num(r.amount)
+  if (a !== null) return a
+  const p = num(r.price)
+  const q = num(r.qty)
+  if (p === null || q === null) return null
+  return Math.round(p * q * 100) / 100
+}
+
+function money(n: number): string {
+  return n.toFixed(2)
+}
+
+const CONF: Record<string, { tone: string; text: string }> = {
+  high: { tone: 'ok', text: '机器有把握，扫一眼就能用' },
+  medium: { tone: 'warn', text: '有几处没把握，逐行对一下原单' },
+  low: { tone: 'bad', text: '认得很勉强，基本当空白表填' }
+}
+
+export default function BillPanel() {
+  const [path, setPath] = useState('')
+  const [preview, setPreview] = useState('')
+  const [busy, setBusy] = useState<'idle' | 'reading' | 'recognizing'>('idle')
+  const [error, setError] = useState('')
+  const [dragOver, setDragOver] = useState(false)
+  const [costMs, setCostMs] = useState(0)
+  const [conf, setConf] = useState('')
+  const [note, setNote] = useState('')
+
+  const [supplier, setSupplier] = useState('')
+  const [date, setDate] = useState('')
+  const [kind, setKind] = useState('食材')
+  const [totalText, setTotalText] = useState('')
+  const [rows, setRows] = useState<EditRow[]>([])
+
+  const fileRef = useRef<HTMLInputElement | null>(null)
+
+  const sumAmount = useMemo(
+    () => rows.reduce((acc, r) => acc + (rowAmount(r) ?? 0), 0),
+    [rows]
+  )
+  const total = num(totalText)
+  const diff = total === null ? 0 : Math.round((sumAmount - total) * 100) / 100
+  const hasResult = rows.length > 0 || supplier !== '' || totalText !== ''
+
+  async function load(imagePath: string): Promise<void> {
+    setError('')
+    setPath(imagePath)
+    setBusy('reading')
+    try {
+      setPreview(await window.billApi.preview(imagePath))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setBusy('idle')
+      return
+    }
+
+    setBusy('recognizing')
+    try {
+      const d: BillDraft = await window.billApi.recognize(imagePath)
+      setSupplier(d.supplier)
+      setDate(d.date)
+      setKind(KINDS.includes(d.kind) ? d.kind : '食材')
+      setTotalText(d.totalAmount === null ? '' : String(d.totalAmount))
+      setRows(d.items.map(toEditRow))
+      setConf(d.confidence)
+      setNote(d.note)
+      setCostMs(d.costMs)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      // 识别失败也要给人一张空白表，能手抄
+      setSupplier('')
+      setDate('')
+      setKind('食材')
+      setTotalText('')
+      setRows([])
+      setConf('')
+      setNote('')
+      setCostMs(0)
+    } finally {
+      setBusy('idle')
+    }
+  }
+
+  async function pick(): Promise<void> {
+    const p = await window.billApi.pick()
+    if (p) await load(p)
+  }
+
+  function onDrop(e: React.DragEvent): void {
+    e.preventDefault()
+    setDragOver(false)
+    const f = e.dataTransfer.files?.[0]
+    if (!f) return
+    const p = window.billApi.pathOfFile(f)
+    if (!p) {
+      setError('这张图拿不到路径，换「选一张图」试试')
+      return
+    }
+    void load(p)
+  }
+
+  function setCell(key: string, field: keyof EditRow, value: string): void {
+    setRows((list) => list.map((r) => (r.key === key ? { ...r, [field]: value } : r)))
+  }
+
+  function addRow(): void {
+    setRows((list) => [...list, emptyRow()])
+  }
+
+  function delRow(key: string): void {
+    setRows((list) => list.filter((r) => r.key !== key))
+  }
+
+  function reset(): void {
+    setPath('')
+    setPreview('')
+    setError('')
+    setSupplier('')
+    setDate('')
+    setKind('食材')
+    setTotalText('')
+    setRows([])
+    setConf('')
+    setNote('')
+    setCostMs(0)
+  }
+
+  function useSum(): void {
+    setTotalText(money(sumAmount))
+  }
+
+  return (
+    <div
+      className="qt-page iv-page bill-page"
+      onDragOver={(e) => {
+        e.preventDefault()
+        setDragOver(true)
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={onDrop}
+    >
+      <div className="ent-head">
+        <div>
+          <h2>单据识别</h2>
+          <p className="ent-sub">
+            把进货单照片拖进来，机器认供货商、日期、合计和每行明细。所有格子都能改，改完再入账。
+          </p>
+        </div>
+        <div className="ent-actions">
+          {path ? (
+            <button className="btn" onClick={reset} disabled={busy !== 'idle'}>
+              换一张
+            </button>
+          ) : null}
+          <button className="btn btn-primary" onClick={() => void pick()} disabled={busy !== 'idle'}>
+            {busy === 'recognizing' ? '正在认…' : '选一张图'}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (!f) return
+              const p = window.billApi.pathOfFile(f)
+              if (p) void load(p)
+              e.target.value = ''
+            }}
+          />
+        </div>
+      </div>
+
+      {error ? (
+        <div className="bill-error">
+          <b>没成</b>
+          <span>{error}</span>
+        </div>
+      ) : null}
+
+      {!path ? (
+        <div
+          className={`bill-drop${dragOver ? ' over' : ''}`}
+          onClick={() => void pick()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') void pick()
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="44" height="44">
+            <path
+              d="M6 2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            <path d="M14 2v6h6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M8 13h8M8 17h5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          <p className="bill-drop-t">把单据照片拖到这里</p>
+          <p className="bill-drop-s">也可以点上面「选一张图」。打印单认得很准，手写单要当草稿核。</p>
+        </div>
+      ) : (
+        <div className="bill-split">
+          <div className="bill-left">
+            <div className="bill-shot">
+              {preview ? <img src={preview} alt="单据照片" /> : null}
+              {busy === 'recognizing' ? (
+                <div className="bill-mask">
+                  <span className="bill-spin" />
+                  <b>正在认这张单…</b>
+                  <em>一般几秒，手写单可能要半分钟</em>
+                </div>
+              ) : null}
+            </div>
+            <div className="bill-shot-foot">
+              <span title={path}>图：{path.split(/[\\/]/).pop()}</span>
+              {costMs > 0 ? <span>认一次用了 {(costMs / 1000).toFixed(1)} 秒</span> : <span />}
+            </div>
+          </div>
+
+          <div className="bill-right">
+            {conf ? (
+              <div className={`bill-conf ${CONF[conf]?.tone ?? 'warn'}`}>
+                <b>{CONF[conf]?.text ?? '机器没给把握程度'}</b>
+                {note ? <span>{note}</span> : null}
+              </div>
+            ) : null}
+
+            <div className="bill-fields">
+              <label className="bill-field">
+                <span>供货商</span>
+                <input
+                  className="qt-search"
+                  placeholder="单据最上面那个店名"
+                  value={supplier}
+                  onChange={(e) => setSupplier(e.target.value)}
+                />
+              </label>
+              <label className="bill-field">
+                <span>日期</span>
+                <input
+                  className="qt-search"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </label>
+              <label className="bill-field">
+                <span>品类</span>
+                <select
+                  className="qt-search"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  {KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="bill-field">
+                <span>单据合计</span>
+                <input
+                  className="qt-search"
+                  inputMode="decimal"
+                  placeholder="没写就空着"
+                  value={totalText}
+                  onChange={(e) => setTotalText(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="sl-sec">
+              <div className="sl-sec-h">
+                <b>明细 {rows.length} 行</b>
+                <div className="bill-sec-tools">
+                  <button className="btn btn-xs btn-ghost" onClick={addRow} disabled={busy !== 'idle'}>
+                    ＋ 加一行
+                  </button>
+                </div>
+              </div>
+
+              <table className="ent-table bill-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '38%' }}>品名</th>
+                    <th style={{ width: '13%' }}>数量</th>
+                    <th style={{ width: '12%' }}>单位</th>
+                    <th style={{ width: '15%' }}>单价</th>
+                    <th style={{ width: '17%' }}>金额</th>
+                    <th style={{ width: '5%' }} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="bill-empty-cell">
+                        还没有明细。识别失败就点「＋ 加一行」手抄。
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map((r) => {
+                      const calc = rowAmount(r)
+                      const bad =
+                        r.amount.trim() !== '' &&
+                        num(r.price) !== null &&
+                        num(r.qty) !== null &&
+                        Math.abs((num(r.price) ?? 0) * (num(r.qty) ?? 0) - (num(r.amount) ?? 0)) > 0.01
+                      return (
+                        <tr key={r.key}>
+                          <td>
+                            <input
+                              className="bill-cell"
+                              value={r.name}
+                              placeholder="品名"
+                              onChange={(e) => setCell(r.key, 'name', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="bill-cell num"
+                              inputMode="decimal"
+                              value={r.qty}
+                              placeholder="—"
+                              onChange={(e) => setCell(r.key, 'qty', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="bill-cell"
+                              value={r.unit}
+                              placeholder="件"
+                              onChange={(e) => setCell(r.key, 'unit', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="bill-cell num"
+                              inputMode="decimal"
+                              value={r.price}
+                              placeholder="—"
+                              onChange={(e) => setCell(r.key, 'price', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className={`bill-cell num${bad ? ' bad' : ''}`}
+                              inputMode="decimal"
+                              value={r.amount}
+                              placeholder={calc === null ? '—' : money(calc)}
+                              title={bad ? '单价×数量跟这格对不上，照原单填' : undefined}
+                              onChange={(e) => setCell(r.key, 'amount', e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <button
+                              className="bill-del"
+                              title="删掉这行"
+                              onClick={() => delRow(r.key)}
+                            >
+                              ×
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="bill-sum">
+              <div className="bill-sum-l">
+                <span>
+                  明细相加 <b>{money(sumAmount)}</b>
+                </span>
+                {total === null ? (
+                  <button className="btn btn-xs btn-ghost" onClick={useSum} disabled={rows.length === 0}>
+                    用这个数当合计
+                  </button>
+                ) : Math.abs(diff) < 0.01 ? (
+                  <span className="bill-sum-ok">跟单据合计对上了</span>
+                ) : (
+                  <span className="bill-sum-bad">
+                    跟单据合计差 <b>{money(Math.abs(diff))}</b>，钱对不上先别入账
+                  </span>
+                )}
+              </div>
+              <div className="bill-sum-r">
+                {hasResult ? (
+                  <span className="bill-next">
+                    核对完，下一步一次性写进货账 / 报价表 / 库存入库
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

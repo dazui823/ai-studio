@@ -1,4 +1,4 @@
-import { ipcMain, nativeImage } from 'electron'
+import { ipcMain, nativeImage, dialog, BrowserWindow } from 'electron'
 import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
@@ -264,6 +264,21 @@ export async function recognizeBill(imagePath: string): Promise<BillDraft> {
   }
 }
 
+/** 弹窗选一张单据照片。取消返回 null */
+async function pickImage(): Promise<string | null> {
+  const opts = {
+    title: '选一张单据照片',
+    properties: ['openFile' as const],
+    filters: [{ name: '图片', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }]
+  }
+  const win = BrowserWindow.getFocusedWindow()
+  const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+  if (res.canceled || res.filePaths.length === 0) return null
+  return res.filePaths[0]
+}
+
 export function registerBillIpc(): void {
+  ipcMain.handle('bill:pick', async () => pickImage())
+  ipcMain.handle('bill:preview', async (_e, imagePath: string) => toDataUrl(imagePath))
   ipcMain.handle('bill:recognize', async (_e, imagePath: string) => recognizeBill(imagePath))
 }

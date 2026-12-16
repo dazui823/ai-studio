@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ProjectRecord } from '../main/services/db.service'
 import type { ChatEvent } from '../main/services/chat.service'
 import type { PlanRecord } from '../main/services/plan.service'
@@ -371,8 +371,18 @@ contextBridge.exposeInMainWorld('stockApi', {
 })
 
 contextBridge.exposeInMainWorld('billApi', {
+  pick: () => ipcRenderer.invoke('bill:pick') as Promise<string | null>,
+  preview: (imagePath: string) => ipcRenderer.invoke('bill:preview', imagePath) as Promise<string>,
   recognize: (imagePath: string) =>
-    ipcRenderer.invoke('bill:recognize', imagePath) as Promise<BillDraft>
+    ipcRenderer.invoke('bill:recognize', imagePath) as Promise<BillDraft>,
+  /** 拖进来的是 File 对象，Electron 45 只能靠 webUtils 换回真实路径 */
+  pathOfFile: (file: File) => {
+    try {
+      return webUtils.getPathForFile(file)
+    } catch {
+      return ''
+    }
+  }
 })
 
 contextBridge.exposeInMainWorld('salesApi', {
