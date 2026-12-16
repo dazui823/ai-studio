@@ -19,6 +19,8 @@ interface EditRow {
   unit: string
   price: string
   amount: string
+  /** 空串＝跟整单的品类走 */
+  kind: string
 }
 
 let seq = 0
@@ -34,12 +36,13 @@ function toEditRow(it: BillItemDraft): EditRow {
     qty: it.qty === null ? '' : String(it.qty),
     unit: it.unit,
     price: it.price === null ? '' : String(it.price),
-    amount: it.amount === null ? '' : String(it.amount)
+    amount: it.amount === null ? '' : String(it.amount),
+    kind: ''
   }
 }
 
 function emptyRow(): EditRow {
-  return { key: nextKey(), name: '', qty: '', unit: '', price: '', amount: '' }
+  return { key: nextKey(), name: '', qty: '', unit: '', price: '', amount: '', kind: '' }
 }
 
 function num(raw: string): number | null {
@@ -117,6 +120,10 @@ export default function BillPanel() {
   const goAmount = total === null ? Math.round(sumAmount * 100) / 100 : Math.round(total * 100) / 100
   const quoteCount = rows.filter((r) => r.name.trim() !== '' && (rowPrice(r) ?? 0) > 0).length
   const stockCount = rows.filter((r) => r.name.trim() !== '' && (num(r.qty) ?? 0) > 0).length
+  /** 这张单会分成几个品类记账 */
+  const kindCount = new Set(
+    rows.filter((r) => r.name.trim() !== '').map((r) => r.kind || kind)
+  ).size
 
   useEffect(() => {
     const s = supplier.trim()
@@ -129,8 +136,9 @@ export default function BillPanel() {
       .get()
       .then((d) => {
         if (!alive) return
+        // 不按品类过滤：一张单可能分几个品类，提示要算这家这天的全部
         const sum = d.purchases
-          .filter((p) => p.date === date && p.kind === kind && p.supplier === s)
+          .filter((p) => p.date === date && p.supplier === s)
           .reduce((acc, p) => acc + p.amount, 0)
         setDayTotal(Math.round(sum * 100) / 100)
       })
@@ -140,7 +148,7 @@ export default function BillPanel() {
     return () => {
       alive = false
     }
-  }, [date, supplier, kind])
+  }, [date, supplier])
 
   async function load(imagePath: string): Promise<void> {
     setError('')
@@ -243,7 +251,8 @@ export default function BillPanel() {
           qty: num(r.qty),
           unit: r.unit,
           price: num(r.price),
-          amount: num(r.amount)
+          amount: num(r.amount),
+          kind: r.kind || undefined
         })),
         total: num(totalText),
         toLedger,
@@ -367,8 +376,13 @@ export default function BillPanel() {
                   {done.ledger ? (
                     <li className="ok">
                       进货账：+¥{money(done.ledger.amount)}
+                      {done.ledger.parts.length > 1
+                        ? `　分 ${done.ledger.parts
+                            .map((p) => `${p.kind} ¥${money(p.amount)}`)
+                            .join(' / ')}`
+                        : ''}
                       {done.ledger.merged
-                        ? `，这天原来 ¥${money(done.ledger.beforeAmount)}，现在 ¥${money(done.ledger.afterAmount)}`
+                        ? `　这天原来 ¥${money(done.ledger.beforeAmount)}，现在 ¥${money(done.ledger.afterAmount)}`
                         : `　${date}　${supplier}`}
                     </li>
                   ) : null}
@@ -439,7 +453,7 @@ export default function BillPanel() {
                 />
               </label>
               <label className="bill-field">
-                <span>品类</span>
+                <span>整单品类</span>
                 <select
                   className="qt-search"
                   value={kind}
@@ -477,10 +491,11 @@ export default function BillPanel() {
               <table className="ent-table bill-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '38%' }}>品名</th>
-                    <th style={{ width: '13%' }}>数量</th>
-                    <th style={{ width: '12%' }}>单位</th>
-                    <th style={{ width: '15%' }}>单价</th>
+                    <th style={{ width: '34%' }}>品名</th>
+                    <th style={{ width: '12%' }}>品类</th>
+                    <th style={{ width: '10%' }}>数量</th>
+                    <th style={{ width: '9%' }}>单位</th>
+                    <th style={{ width: '13%' }}>单价</th>
                     <th style={{ width: '17%' }}>金额</th>
                     <th style={{ width: '5%' }} />
                   </tr>
@@ -488,7 +503,7 @@ export default function BillPanel() {
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="bill-empty-cell">
+                      <td colSpan={7} className="bill-empty-cell">
                         还没有明细。识别失败就点「＋ 加一行」手抄。
                       </td>
                     </tr>
@@ -509,6 +524,21 @@ export default function BillPanel() {
                               placeholder="品名"
                               onChange={(e) => setCell(r.key, 'name', e.target.value)}
                             />
+                          </td>
+                          <td>
+                            <select
+                              className={`bill-cell sel${r.kind ? ' own' : ''}`}
+                              value={r.kind}
+                              title={r.kind ? '这行单独按这个品类记账' : '跟上面整单的品类走'}
+                              onChange={(e) => setCell(r.key, 'kind', e.target.value)}
+                            >
+                              <option value="">跟整单</option>
+                              {KINDS.map((k) => (
+                                <option key={k} value={k}>
+                                  {k}
+                                </option>
+                              ))}
+                            </select>
                           </td>
                           <td>
                             <input
@@ -606,6 +636,7 @@ export default function BillPanel() {
                   <b>记进货账</b>
                   <em>
                     {toLedger ? `+¥${money(goAmount)}` : '不记'}
+                    {toLedger && kindCount > 1 ? `　分 ${kindCount} 类` : ''}
                     {toLedger && dayTotal > 0 ? `　这天已有 ¥${money(dayTotal)}` : ''}
                   </em>
                 </label>

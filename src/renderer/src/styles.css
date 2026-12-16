@@ -7835,6 +7835,19 @@ textarea::placeholder {
   color: var(--warn-deep);
 }
 
+/* 行品类：跟整单时是灰的，自己定了才亮起来，一眼看出哪行被单独分出去了 */
+.bill-cell.sel {
+  appearance: none;
+  padding-right: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.bill-cell.sel.own {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .bill-del {
   width: 22px;
   height: 22px;

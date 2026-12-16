@@ -31,6 +31,8 @@ export interface BillCommitLine {
   unit: string
   price: number | null
   amount: number | null
+  /** 这一行自己的品类；留空就跟整单的 kind。一张单里既有食材又有酒水时用 */
+  kind?: string
 }
 
 export interface BillCommitInput {
@@ -52,11 +54,21 @@ export interface BillCommitResult {
     merged: boolean
     beforeAmount: number
     afterAmount: number
+    /** 跨品类时按品类分了几笔，单品类只有一个元素 */
+    parts: Array<{ kind: PayKind; amount: number }>
   } | null
   quote: { added: number; skipped: string[] } | null
   stock: { lines: number; amount: number; skipped: string[] } | null
   warnings: string[]
   errors: string[]
+}
+
+const PAY_KINDS = ['食材', '酒水', '餐具', '消耗']
+
+/** 行上没写品类就跟整单；写了不认识的也跟整单，宁可错在保守这头 */
+function lineKind(l: BillCommitLine, fallback: PayKind): PayKind {
+  const k = (l.kind || '').trim()
+  return PAY_KINDS.includes(k) ? (k as PayKind) : fallback
 }
 
 /** 单价：单据上有就用，没有就用 金额÷数量 */
@@ -71,6 +83,32 @@ function lineAmount(l: BillCommitLine): number | null {
   const p = linePrice(l)
   if (p !== null && l.qty !== null) return round2(p * l.qty)
   return null
+}
+
+/**
+ * 把整单合计分到各品类：单品类全给它；多品类按明细金额比例分，
+ * 最后一组吃掉取整误差，保证几笔加起来正好等于合计——账本总额不能凭空多出或少掉一分。
+ */
+function splitAmount(groups: Array<{ sum: number }>, total: number, sumAll: number): number[] {
+  if (groups.length === 1) return [total]
+  if (sumAll <= 0) {
+    const avg = round2(total / groups.length)
+    const out = groups.map(() => avg)
+    out[out.length - 1] = round2(total - avg * (groups.length - 1))
+    return out
+  }
+  const out: number[] = []
+  let left = total
+  groups.forEach((g, i) => {
+    if (i === groups.length - 1) {
+      out.push(round2(left))
+      return
+    }
+    const v = round2((total * g.sum) / sumAll)
+    left = round2(left - v)
+    out.push(v)
+  })
+  return out
 }
 
 export async function commitBill(input: BillCommitInput): Promise<BillCommitResult> {
@@ -100,32 +138,63 @@ export async function commitBill(input: BillCommitInput): Promise<BillCommitResu
     )
   }
 
-  /* ---------- 1. 账本：进货金额 ---------- */
+  /* ---------- 1. 账本：进货金额（跨品类分几笔，总额守恒） ---------- */
   if (input.toLedger) {
     if (amount <= 0) {
       result.errors.push('账本没写：金额是 0')
     } else {
+      // 先按品类聚一下：一张单可能既有食材又有酒水
+      const groups = new Map<PayKind, { sum: number; count: number }>()
+      for (const l of lines) {
+        const k = lineKind(l, input.kind)
+        const g = groups.get(k) ?? { sum: 0, count: 0 }
+        g.sum = round2(g.sum + (lineAmount(l) ?? 0))
+        g.count += 1
+        groups.set(k, g)
+      }
+      const keys = [...groups.keys()]
+      const amounts = splitAmount(
+        keys.map((k) => groups.get(k)!),
+        amount,
+        sumAll
+      )
+      const parts = keys.map((k, i) => ({
+        kind: k,
+        amount: amounts[i],
+        count: groups.get(k)!.count
+      }))
+
       try {
         const data = await readLedger()
-        const before = round2(
-          data.purchases
-            .filter((p) => p.date === date && p.kind === input.kind && p.supplier === supplier)
-            .reduce((s, p) => s + p.amount, 0)
+        // 口径跟界面上的「这天已有」一致：这家这天的全部品类，不是只有本次涉及的
+        const sameDay = data.purchases.filter((p) => p.date === date && p.supplier === supplier)
+        const before = round2(sameDay.reduce((s, p) => s + p.amount, 0))
+        const beforeInParts = round2(
+          sameDay.filter((p) => parts.some((x) => x.kind === p.kind)).reduce((s, p) => s + p.amount, 0)
         )
-        const [row] = await appendPurchases([
-          {
-            date,
-            kind: input.kind,
-            supplier,
-            amount,
-            note: `单据识别 ${lines.length} 项`
-          }
-        ])
+
+        // 必须串行：appendPurchases 是读-改-写，并行会互相覆盖
+        let afterTouched = 0
+        for (const part of parts) {
+          const [row] = await appendPurchases([
+            {
+              date,
+              kind: part.kind,
+              supplier,
+              amount: part.amount,
+              note: `单据识别 ${part.count} 项`
+            }
+          ])
+          afterTouched = round2(afterTouched + (row?.amount ?? part.amount))
+        }
+        const afterAmount = round2(before - beforeInParts + afterTouched)
+
         result.ledger = {
           amount,
           merged: before > 0,
           beforeAmount: before,
-          afterAmount: row?.amount ?? amount
+          afterAmount,
+          parts: parts.map((p) => ({ kind: p.kind, amount: p.amount }))
         }
       } catch (e) {
         result.errors.push('账本没写进去：' + msg(e))
@@ -197,6 +266,9 @@ export async function commitBill(input: BillCommitInput): Promise<BillCommitResu
       try {
         await saveQuote({
           name,
+          // 报价表是九类食材口径，跟账本 PayKind 不是一套：
+          // 只有酒水能一一对上，其余交给 saveQuote 的 guess 去猜，别硬塞
+          category: lineKind(l, input.kind) === '酒水' ? '酒水饮料' : '',
           unit: (l.unit || '').trim(),
           supplier,
           price,
