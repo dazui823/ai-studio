@@ -42,6 +42,7 @@ import type { QuoteData, QuoteDraftState, QuoteInput } from '../../main/services
 import type { ComboData, ComboInput } from '../../main/services/combo.service'
 import type { DishData, DishInput } from '../../main/services/dish.service'
 import type { StockViewPayload, StockCountInput, StockInInput } from '../../main/services/stock.service'
+import type { BillDraft } from '../../main/services/bill-recognize.service'
 import type { SalesView } from '../../main/services/sales.service'
 import type { SalaryParams } from '../../main/services/salary.calc'
 
@@ -280,6 +281,9 @@ declare global {
       reset: () => Promise<StockViewPayload>
       saveIn: (input: StockInInput) => Promise<StockViewPayload>
       removeIn: (id: string) => Promise<StockViewPayload>
+    }
+    billApi: {
+      recognize: (imagePath: string) => Promise<BillDraft>
     }
     salesApi: {
       view: () => Promise<SalesView>

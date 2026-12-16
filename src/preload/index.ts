@@ -43,6 +43,7 @@ import type { QuoteData, QuoteDraftState, QuoteInput } from '../main/services/qu
 import type { ComboData, ComboInput } from '../main/services/combo.service'
 import type { DishData, DishInput } from '../main/services/dish.service'
 import type { StockViewPayload, StockCountInput, StockInInput } from '../main/services/stock.service'
+import type { BillDraft } from '../main/services/bill-recognize.service'
 import type { SalesView } from '../main/services/sales.service'
 
 contextBridge.exposeInMainWorld('appInfo', {
@@ -367,6 +368,11 @@ contextBridge.exposeInMainWorld('stockApi', {
   saveIn: (input: StockInInput) =>
     ipcRenderer.invoke('stock:in:save', input) as Promise<StockViewPayload>,
   removeIn: (id: string) => ipcRenderer.invoke('stock:in:delete', id) as Promise<StockViewPayload>
+})
+
+contextBridge.exposeInMainWorld('billApi', {
+  recognize: (imagePath: string) =>
+    ipcRenderer.invoke('bill:recognize', imagePath) as Promise<BillDraft>
 })
 
 contextBridge.exposeInMainWorld('salesApi', {
