@@ -98,7 +98,7 @@ const createWindow = () => {
     height: 800,
     minWidth: 1024,
     minHeight: 640,
-    title: 'AI 创作智能体',
+    title: '承煜亿嘉酒店智能体工作台',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

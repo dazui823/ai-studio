@@ -189,7 +189,7 @@ export function TopAvatar() {
       </button>
       {open && (
         <div className="top-pop me-panel">
-          <div className="top-me-title">AI 创作智能体</div>
+          <div className="top-me-title">承煜亿嘉酒店智能体工作台</div>
           <div className="top-me-row">
             版本 <b>{version || '—'}</b>
           </div>

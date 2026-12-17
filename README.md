@@ -1,4 +1,4 @@
-# ai-studio · 本地 AI 创作智能体
+# ai-studio · 承煜亿嘉酒店智能体工作台
 
 技术栈：Electron + React 19 + Vite（electron-vite）+ TypeScript
 

@@ -155,7 +155,11 @@ export default function SidebarNav({ view, onSelect }: Props) {
         title={expanded ? '收起导航' : '展开导航'}
       >
         <span className="brand-mark">AI</span>
-        <span className="brand-name">AI 创作智能体</span>
+        <span className="brand-name">
+          承煜亿嘉酒店
+          <br />
+          智能体工作台
+        </span>
         <span className="brand-arrow">{expanded ? '‹' : '›'}</span>
       </button>
 

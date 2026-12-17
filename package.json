@@ -1,7 +1,7 @@
 {
   "name": "ai-studio",
-  "version": "1.4.0",
-  "description": "本地 AI 创作智能体（Electron + React + Vite + TypeScript）",
+  "version": "1.5.0",
+  "description": "承煜亿嘉酒店智能体工作台（Electron + React + Vite + TypeScript）",
   "main": "out/main/index.js",
   "private": true,
   "scripts": {
@@ -43,7 +43,7 @@
   },
   "build": {
     "appId": "com.aistudio.app",
-    "productName": "AI创作智能体",
+    "productName": "承煜亿嘉酒店智能体工作台",
     "directories": {
       "output": "release"
     },
@@ -87,11 +87,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "AI创作智能体",
-      "artifactName": "AI创作智能体-${version}-setup.${ext}"
+      "shortcutName": "承煜亿嘉酒店智能体工作台",
+      "artifactName": "承煜亿嘉酒店智能体工作台-${version}-setup.${ext}"
     },
     "portable": {
-      "artifactName": "AI创作智能体-${version}-portable.exe"
+      "artifactName": "承煜亿嘉酒店智能体工作台-${version}-portable.exe"
     },
     "publish": {
       "provider": "github",
